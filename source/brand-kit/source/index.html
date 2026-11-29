@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-motion="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Front Kick Challenge | The Dojo</title>
+  <link rel="icon" type="image/png" href="brand/dojo-icon-on-white.png">
+  <link rel="stylesheet" href="brand/fonts.css">
+  <link rel="preload" as="image" href="brand/motion.webp">
+  <link rel="stylesheet" href="sky.css">
+  <link rel="stylesheet" href="training.css">
+  <script src="kai-motion.js" defer></script>
+  <script src="kick-guide.js" defer></script>
+  <script src="training.js" defer></script>
+  <script src="sky.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ico-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z M16 9c2 1.5 2 4.5 0 6m3-9c4 3.4 4 8.6 0 12"/></symbol>
+  <symbol id="ico-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zm13 1 5 5m0-5-5 5"/></symbol>
+  <symbol id="ico-motion" viewBox="0 0 24 24"><path d="M3 7h15M5 12h10M2 17h10m6-5h3m-6 5h3"/></symbol>
+  <symbol id="ico-versions" viewBox="0 0 24 24"><path d="m3 9 9-5 9 5-9 5zm0 5 9 5 9-5"/></symbol>
+  <symbol id="ico-replay" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/></symbol>
+  <symbol id="ico-start" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.8a1 1 0 0 1 1.5-.9l13 7.2a1 1 0 0 1 0 1.8l-13 7.2A1 1 0 0 1 6 19.2z"/></symbol>
+  <symbol id="ico-demo" viewBox="0 0 24 24"><rect x="2.4" y="4.5" width="19.2" height="15" rx="2"/><path d="m9.6 8.2 6.1 3.8-6.1 3.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ico-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19c0-7 13-7 13 0"/></symbol>
+</svg>
+<main id="game">
+  <section id="welcome" class="world arrival" aria-labelledby="game-title">
+    <header class="hud">
+      <div class="brand"><img src="brand/dojo-logo.png" alt="The Dojo" width="240"></div>
+      <div class="controls">
+        <button class="utility motion-switch" type="button" id="motion" aria-pressed="true" title="Pause movement" aria-label="Pause movement"><svg aria-hidden="true"><use href="#ico-motion"/></svg></button>
+        <button class="utility sound" type="button" id="sound" aria-pressed="false" aria-label="Turn sound on" title="Turn sound on"><svg aria-hidden="true"><use href="#ico-mute"/></svg><span>Sound off</span></button>
+      </div>
+    </header>
+    <div class="gym">
+      <div class="room" aria-hidden="true"></div>
+      <div class="panel" aria-hidden="true"></div>
+      <div class="stage-floor" aria-hidden="true"><i></i><b></b></div>
+      <button class="kai-figure" id="wave" aria-label="Wave to Master Kai" type="button">
+        <span class="kai-land"><span id="kai-puppet"><img src="art/kai.webp" alt="Master Kai in her red uniform" draggable="false"></span></span>
+      </button>
+      <canvas id="wind" aria-hidden="true"></canvas>
+      <div class="lobby">
+        <p class="session-type">Five-kick challenge</p>
+        <h1 id="game-title" aria-label="Front kick"><span>Front</span><span>Kick</span></h1>
+        <form id="enter" autocomplete="off">
+          <label for="name">What’s your name, ninja?</label>
+          <div class="input-shell"><svg aria-hidden="true"><use href="#ico-user"/></svg><input id="name" name="name" autocomplete="off" maxlength="25" placeholder="Your first name" enterkeyhint="go"></div>
+          <div class="actions">
+            <button type="submit" class="launch"><svg aria-hidden="true"><use href="#ico-start"/></svg>Let’s train!</button>
+            <button type="button" id="demo" class="demo"><svg aria-hidden="true"><use href="#ico-demo"/></svg>Watch demo</button>
+          </div>
+        </form>
+      </div>
+      <div class="kai-tag" aria-hidden="true"><span>Coach</span> Master Kai</div>
+      <p class="speech" id="speech" role="status" hidden></p>
+      <footer class="foot">
+        <a href="https://the-dojo-front-kick-training.adept-note-8120.chatgpt.site/"><svg aria-hidden="true"><use href="#ico-versions"/></svg>Try version 1</a>
+        <button type="button" id="replay"><svg aria-hidden="true"><use href="#ico-replay"/></svg>Replay entrance</button>
+      </footer>
+      <div class="wipe" aria-hidden="true"></div>
+    </div>
+  </section>
+  <section id="training" aria-label="Front kick training" hidden></section>
+</main>
+</body>
+</html>
