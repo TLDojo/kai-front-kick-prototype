@@ -256,8 +256,15 @@ function caption(t){
   step();typer=setInterval(step,22);
 }
 function talking(on){$('coach').classList.toggle('talking',on)}
+let lastName=-1e9;
+function nameTok(t){
+  const ok=performance.now()-lastName>14000;let used=false;
+  t=t.replace(/\{name, \}|\{, name\}/g,m=>{if(!ok||used)return '';used=true;return m[1]===','?`, ${name}`:`${name}, `});
+  if(used||(name!=='ninja'&&t.includes(name)))lastName=performance.now();
+  return t.replace(/^([a-z])/,c=>c.toUpperCase());
+}
 function say(text,o={}){
-  caption(text);
+  text=nameTok(text);caption(text);
   return new Promise(res=>{
     let done=false;const fin=()=>{if(done)return;done=true;talking(false);res()};
     talking(true);
@@ -362,6 +369,20 @@ function spawnBoard(n){
   fx.board={x,y,r,s:r*1.5,n,dir:pose.dir,born:performance.now(),state:'in',cracks:[],pulse:performance.now()};
   fx.rings.push({x,y,t0:performance.now(),max:r*2.2,col:'#fff'});
 }
+let bonusHit=false;
+function spawnTarget(k){
+  if(!pose)pose={hip:{x:.5,y:.6},torso:.2,asp:ASP,dir:1};
+  const sx=k%2?1:-1, r=Math.max(.085,pose.torso*.42), rx=r/pose.asp;
+  const x=Math.min(1-rx-.02,Math.max(rx+.02,pose.hip.x+sx*R(.55,1.15)*pose.torso/pose.asp));
+  const y=Math.min(.93-r,Math.max(r+.05,pose.hip.y+R(-.1,.6)*pose.torso));
+  fx.board={x,y,r,s:r*1.5,n:k,dir:sx,born:performance.now(),state:'in',cracks:[],pulse:performance.now()};
+  fx.rings.push({x,y,t0:performance.now(),max:r*2.2,col:'#fff'});bonusHit=false;
+}
+function checkTarget(lm,asp){
+  const b=fx.board;if(phase!=='bonus'||!b||b.state!=='in'||!det.inView)return;
+  for(const i of [27,28,31,32]){const p=lm[i];if((p.visibility??1)<.3)continue;
+    if(Math.hypot((p.x-b.x)*asp,p.y-b.y)<b.r*1.15){bonusHit=true;return}}
+}
 function crackBoard(){
   const b=fx.board;if(!b||b.state!=='in')return;b.state='cracked';b.hit=performance.now();
   for(let i=0;i<7;i++){const a=R(0,6.28);b.cracks.push([[0,0],[Math.cos(a)*.45+R(-.12,.12),Math.sin(a)*.45+R(-.12,.12)],[Math.cos(a)*.98,Math.sin(a)*.98]])}
@@ -413,7 +434,7 @@ function readPose(lm,asp){
   const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const sh=mid(P(11),P(12)), hp=mid(P(23),P(24)), torso=D(sh,hp); if(torso<.03)return;
   const aL=P(27),aR=P(28),nose=P(0);
-  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=lm[11].x<lm[12].x-.05;
+  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.14*torso;det.front=(lm[11].x-lm[12].x)*asp>.5*torso;
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
   const dL=(aR.y-aL.y)/torso, lL=dL, lR=-dL; // how far one foot is above the other
   if(det.state==='idle'){
@@ -429,12 +450,12 @@ function readPose(lm,asp){
   const reach=Math.abs(ank.x-hipL.x)/torso;s.reachMax=Math.max(s.reachMax||0,reach);
   if(!s.ext&&ang>140&&(reach>.5||lf>.6)){s.ext=true;det.onPhase('extension')}
   if(s.ext&&!s.recoil&&ang<115&&lf>.2){s.recoil=true;det.onPhase('recoil')}
-  const ws=[P(15),P(16)].filter(p=>p.v>.5);
-  if(ws.length&&ws.every(p=>p.y>sh.y+.55*torso))s.hands++;
+  const ws=[P(15),P(16)].filter(p=>p.v>.3);
+  if(ws.some(p=>p.y>sh.y+.6*torso))s.hands++;
   if(lf<.12)s.down++;else s.down=0;
   if(performance.now()-s.t0>3500){det.state='idle';det.onPhase('reset');return}
   if(s.down>=3){det.state='idle';det.onPhase('reset');
-    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null,weak:s.liftMax<.5,knee:s.knee,t0:s.t0})}
+    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':null,hands:s.hands>=3,weak:s.liftMax<.5,knee:s.knee,t0:s.t0})}
 }
 
 /* ---------- Frame + rail visuals ---------- */
@@ -450,7 +471,7 @@ function shout(t){const s=$('shout');s.textContent=t;s.classList.remove('go');vo
 function hitFx(){const f=$('frame');f.classList.remove('hit');void f.offsetWidth;f.classList.add('hit');setTimeout(()=>f.classList.remove('hit'),750)}
 function setStreak(n){const e=$('streak');e.textContent='STREAK ×'+n;e.classList.remove('on');if(n>=2){void e.offsetWidth;e.classList.add('on')}
   $('num').style.textShadow=n>=2?`0 0 ${14*Math.min(n,6)}px #ff2a2a`:'none'}
-function pips(){const p=$('pips');p.innerHTML='';for(let i=0;i<SET;i++){const d=document.createElement('div');d.className='pip';p.appendChild(d)}}
+function pips(k=SET){const p=$('pips');p.innerHTML='';p.style.gridTemplateColumns=`repeat(${k},1fr)`;for(let i=0;i<k;i++){const d=document.createElement('div');d.className='pip';p.appendChild(d)}}
 function stamp(t,c){const s=$('stamp');s.textContent=t;s.className='stamp';void s.offsetWidth;if(c)s.className='stamp '+c}
 
 /* ---------- Camera + tracking ---------- */
@@ -480,14 +501,14 @@ function loop(now){
   const recOn=phase==='train'&&(kickWait||det.state==='up');
   if(mode==='demo'){
     if(cv.width!==1280){cv.width=1280;cv.height=720}
-    const lm=figure(now);drawBody(ctx,cv.width,cv.height,lm);drawWire(ctx,cv.width,cv.height,lm,det.state==='up'?det.leg:null);readPose(lm,ASP);if(recOn)recFrame(null,lm);
+    const lm=figure(now);drawBody(ctx,cv.width,cv.height,lm);drawWire(ctx,cv.width,cv.height,lm,det.state==='up'?det.leg:null);readPose(lm,ASP);checkTarget(lm,ASP);if(recOn)recFrame(null,lm);
   }else{
     const v=$('vid');if(!v.videoWidth)return;
     if(cv.width!==v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight}
     ctx.clearRect(0,0,cv.width,cv.height);
     if(landmarker&&v.currentTime!==lastVT){lastVT=v.currentTime;
       try{const r=landmarker.detectForVideo(v,now);const lm=r.landmarks&&r.landmarks[0];
-        if(lm){live=lm;readPose(lm,cv.width/cv.height);if(recOn)recFrame(v,lm)}else{live=null;det.inView=det.head=det.feet=det.present=false}}catch(e){}}
+        if(lm){live=lm;readPose(lm,cv.width/cv.height);checkTarget(lm,cv.width/cv.height);if(recOn)recFrame(v,lm)}else{live=null;det.inView=det.head=det.feet=det.present=false}}catch(e){}}
     if(live)drawWire(ctx,cv.width,cv.height,live,det.state==='up'?det.leg:null);
   }
   drawFx(ctx,cv.width,cv.height,now);
@@ -524,16 +545,26 @@ const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost
   both:["You're too close. Step back so I can see all of you.","Too close! Back up until I can see your head and your feet."],
   head:["Back up so I can see your head.","I can't see your head. Take a step back."],
   feet:["I can't see your feet. Step back a little.","Back up so I can see your feet."],
-  back:["I can see your back. Turn around and face the other way."],
+  back:["Keep facing that way, but switch sides so I can see both of your hands.","Stay facing that way. Just switch your feet, so I can see both hands."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const REDO=["Come on, let's not count that one. Kick higher!","Hey, you've got more than that. That one doesn't count.","Not counting that one. Get that knee up!"];
 const INPLACE=["That's it! I can see you, head to feet.","Perfect spot! I can see all of you.","Right there! Head to feet, I've got you."];
 const FIRST=["Okay, let's see your best front kick.","Here we go. Show me your best front kick.","Let's go. Best front kick."];
-const SHORT_OK=['Great kick.','Yes! That\'s it.','Nice kick.','Good job.','Sharp!','That\'s the way.'], BOOM=['YES!','BOOM!','SMASH!','NICE!'];
-const SHORT_FIX={knee:'Good try. A little higher with that knee!',recoil:'Good try. Bring that knee back!',hands:'Good try. Hands up!'};
-const NOTE={knee:['Your hands stayed up','you need to lift that knee higher',' with a high knee'],
+const SHORT_OK=['Great kick.','Yes! That\'s it.','Nice kick.','Good job.','Sharp!','That\'s the way.','Now that\'s a kick.','Strong!','Just like that.','Clean!'], BOOM=['YES!','BOOM!','SMASH!','NICE!'];
+const TRY=['Good try.','Nice effort.','Strong try.','Almost.','Close!'];
+const FIX={knee:['A little higher with that knee!','Knee up first!','Lift that knee higher!','Get that knee above your belt!'],
+  recoil:['Bring that knee back!','Snap it back!','Recoil! Knee back up!','Pull it back fast!'],
+  hands:['Hands up!','Guard up!','Keep those hands up!','Protect your face!']};
+const AND_HANDS=[' And hands up!',' And keep that guard up!',' Hands stay up too!'];
+const INTRO=["Okay, let's talk about that.","Quick tip{, name}.","Here's one thing to work on.","{name, }listen up.","Let me help you with something.","One thing{, name}.","Pause for a second."];
+const AGAIN=[t=>`Let's try it again${t}.`,t=>`Show me one${t}.`,t=>`This time${t}.`,t=>`Next one${t}.`];
+const CLEAN_NOTE=["That's the way{, name}. Can you bring that knee even higher?","Three sharp ones. Keep that guard up.","Looking strong{, name}. Stay light on your feet.","I like that. Now make the next one even faster.","{name, }that's real control. Keep it going."];
+const NOTE={knee:['Your extension is strong','you need to lift that knee higher',' with a high knee'],
   recoil:['Your extension is great','you need to bring that knee back',' with a sharp recoil'],
   hands:['Your extension is great','you need to keep your hands up',' with the hands up']};
+const SIDE_OK=["Great job! This side looks great.","That side is sharp{, name}.","Nice work. That side looks strong."], SIDE_REST=["Great effort! Let's rest that leg.","Good work{, name}. Let's give that leg a rest.","Strong effort. Time to rest that leg."];
+const WATCH=["Watch this one.","Check out your best kick{, name}.","Look at this one.","{name, }watch this."];
+const CHEER=['Yes!','Got it!','Smash!','Nice one!','Boom!','Too easy!'], MISS=["Too slow! Next one.","Missed it. Here comes another.","Quick! Get the next one."];
 const WORK={knee:'chamber',recoil:'recoil',hands:'guard'};
 let session={kicks:0,broken:0,last:null}, readyGo=()=>{}, skipGo=()=>{};
 
@@ -581,25 +612,30 @@ async function enterTrain(m){
       setTurn(false);const clip=takeClip(r);
       if(r.weak&&redo<2){shut(clip);redo++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';lead=pick('redo',REDO)+' Ready…';n--;continue}
       redo=0;setNum(n,true);keepIfBest(r,clip);
-      if(r.fault){fadeBoard();sfx.soft();streak=0}
+      const main=r.fault||(r.hands?'hands':null); // the one main fix; a dropped guard is always named
+      if(main){fadeBoard();sfx.soft();streak=0}
       else{shatterBoard();hitFx();shout(BOOM[session.broken%BOOM.length]);session.broken++;streak++}
       setStreak(streak);
-      $('pips').children[n-1].className='pip '+(r.fault?'try':'clean');
-      session.kicks=total+n;if(r.fault)session.last=r.fault;recent.push(r.fault);
+      $('pips').children[n-1].className='pip '+(main?'try':'clean');
+      session.kicks=total+n;if(main)session.last=main;recent.push(main);
       let fb;
       if(n%NOTE_EVERY===0&&n<SET){
         const f=recent.slice(-NOTE_EVERY).filter(Boolean).pop();
-        if(f){const [good,fix,tail]=NOTE[f];fb=`${r.fault?'Good try.':'Good job.'} Okay ${name}, let's talk about that. ${good}, but ${fix}. Let's try it again${tail}.`}
-        else fb=`Good job, ${name}. That's the way. Can you bring that knee even higher?`;
-      }else fb=r.fault?SHORT_FIX[r.fault]:pick('ok',SHORT_OK);
+        if(f){const [good,fix,tail]=NOTE[f];fb=`${main?pick('try',TRY):'Good job.'} ${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}`}
+        else fb=pick('cnote',CLEAN_NOTE);
+      }else fb=main?`${pick('try',TRY)} ${pick('fx'+main,FIX[main])}${r.fault&&r.hands?pick('andh',AND_HANDS):''}`:pick('ok',SHORT_OK);
       if(n===SET){
-        const close=(!recent[SET-1]&&!recent[SET-2])?`Great job, ${name}! This side looks great.`:`Great effort, ${name}! Let's rest that leg.`;
+        const close=(!recent[SET-1]&&!recent[SET-2])?pick('sok',SIDE_OK):pick('srest',SIDE_REST);
         await say(`${fb} ${close}`);alive(id);
-        if(best){await say(pick('watch',[`Watch this one, ${name}.`,`Check out your best kick, ${name}.`,`Look at this one, ${name}.`]));alive(id);await replay(id)}
+        if(best){await say(pick('watch',WATCH));alive(id);await replay(id)}
         if(side===1){
           await say("Now turn all the way around and face the other way. This is different from class. With me, you turn around.");alive(id);
           const d0=pose?pose.dir:1;if(m==='demo')demo.flip=true;let t=0,okc=0;
           while(t<9000&&okc<6){await sleep(100);alive(id);t+=100;okc=(pose&&pose.dir!==d0&&det.inView&&det.state==='idle')?okc+1:0}
+          let bk=0,told=0;t=0;
+          while(m!=='demo'&&t<16000){await sleep(100);alive(id);t+=100;bk=det.back?bk+1:0;
+            if(bk>8&&told<2){told++;bk=0;await say(pick('hback',HELP.back));alive(id)}
+            if(!det.back&&t>1200)break}
           $('num').textContent='0';$('num').className='idle';
         }
       }
@@ -607,8 +643,30 @@ async function enterTrain(m){
     }
     total+=SET;
     }
+    await bonus(id,m);
     finish();
   }catch(e){if(e!=='stop')console.error(e)}
+}
+async function bonus(id,m){
+  const NT=6;phase='bonus';setTurn(false);$('sideLab').textContent='TARGET PRACTICE';pips(NT);setStreak(0);
+  $('num').textContent='0';$('num').className='idle';$('numLabel').textContent='TARGETS';
+  await say("Bonus round{, name}! Turn and face me, best side forward. Stay back from the laptop, so I can still see your head and your feet.");alive(id);
+  let ok=0,t=0,last=0;
+  while(m!=='demo'&&ok<6&&t<30000){await sleep(100);alive(id);t+=100;const good=det.inView&&det.front;ok=good?ok+1:0;
+    if(!good&&t-last>5500){last=t;await say(!det.present?"Come back where I can see you.":!det.inView?"Step back so I can see your head and your feet.":"Turn and face me.");alive(id)}}
+  await say("Target practice! Kick each target before it disappears. Go!");alive(id);
+  let hits=0;
+  for(let k=1;k<=NT;k++){
+    spawnTarget(k);sfx.ready();let w=0,out=0,hit=false;
+    while(w<5500){await sleep(60);alive(id);w+=60;
+      if(bonusHit||(m==='demo'&&w>900&&k!==4)){hit=true;break}
+      out=det.inView||m==='demo'?0:out+60;
+      if(out>1500){out=0;w=0;await say("Back up! I need to see your head and your feet.");alive(id)}}
+    if(hit){hits++;shatterBoard();hitFx();shout(BOOM[k%BOOM.length]);setNum(hits,true);$('pips').children[k-1].className='pip clean';await say(pick('cheer',CHEER))}
+    else{fadeBoard();sfx.soft();$('pips').children[k-1].className='pip try';await say(pick('miss',MISS))}
+    alive(id);await sleep(250);
+  }
+  await say(hits===NT?`All ${NT} targets{, name}! Nothing gets past you.`:hits?`${hits} targets smashed. Nice work{, name}.`:"Tough round. We'll get them next time.");alive(id);
 }
 async function finish(){
   ++run;hush();phase='finish';setTurn(false);clearReplay();stamp('');stopCamera();show('finish');
