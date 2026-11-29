@@ -663,6 +663,7 @@ async function enterTrain(m){
       if(cur!==issue){issue=cur;since=now}
       if(cur&&now-since>1200&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>2500:now-lastAt>6500)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}
     }
+    phase='ready'; // in place: the how-to-stand picture goes away
     $('skipBtn').hidden=true;$('frame').classList.remove('scanning');stamp('LOCKED ON','lock');sfx.lock();hitFx();
     await say(`${pick('in',INPLACE)} ${pick('hr',HANDS_READY)}`);alive(id);
     stamp('BOTH HANDS UP = GO','show');$('readyBtn').hidden=false;let go=false;readyGo=()=>go=true;
