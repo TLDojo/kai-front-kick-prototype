@@ -100,10 +100,10 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
 .view::after{content:"";position:absolute;inset:0;pointer-events:none}
 .frame.hit .view::after{animation:glow .7s ease-out}
 @keyframes glow{0%{box-shadow:inset 0 0 110px 30px rgba(255,40,40,.85)}100%{box-shadow:inset 0 0 0 0 rgba(212,0,0,0)}}
-#exBox{position:absolute;left:18px;top:18px;width:350px;box-sizing:border-box;background:rgba(0,0,0,.86);border:3px solid var(--white);padding:8px;z-index:3}
+#exBox{position:absolute;left:18px;top:18px;width:282px;box-sizing:border-box;background:rgba(0,0,0,.86);border:3px solid var(--white);padding:8px;z-index:3}
 #exBox b{display:block;text-align:center;font-size:21px;font-weight:900;letter-spacing:.04em;line-height:1.12;margin-bottom:6px;color:var(--white)}
-#exBox .crop{position:relative;width:328px;height:211px;overflow:hidden;background:#222}
-#exVid{position:absolute;width:474px;height:267px;left:-137px;top:-35px;max-width:none;object-fit:fill}
+#exBox .crop{position:relative;width:260px;height:344px;overflow:hidden;background:#222}
+#exVid{position:absolute;width:794px;height:446px;left:-366px;top:-68px;max-width:none;object-fit:fill}
 .scan{position:absolute;left:0;right:0;height:90px;top:-90px;background:linear-gradient(transparent,rgba(255,42,42,.5));border-bottom:3px solid var(--white);pointer-events:none;opacity:0}
 .frame.scanning .scan{opacity:1;animation:scan 1.5s linear infinite}
 @keyframes scan{to{top:100%}}
@@ -204,7 +204,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
   <span class="who"><small>NINJA</small><span id="who"></span></span>
   <div id="shake">
     <div class="frame" id="frame">
-      <div class="view"><video id="vid" class="mirror" playsinline muted></video><canvas id="cv" width="1280" height="720"></canvas><div id="exBox" hidden><b>STAND SIDEWAYS<br>LIKE THIS</b><div class="crop"><video id="exVid" src="front-kick-step-by-step.mp4" muted playsinline preload="auto"></video></div></div><div class="scan"></div><div class="stamp" id="stamp"></div></div>
+      <div class="view"><video id="vid" class="mirror" playsinline muted></video><canvas id="cv" width="1280" height="720"></canvas><div id="exBox" hidden><b>GET IN YOUR STANCE<br>LIKE THIS</b><div class="crop"><video id="exVid" src="front-kick-step-by-step.mp4" muted playsinline preload="auto"></video></div></div><div class="scan"></div><div class="stamp" id="stamp"></div></div>
       <div class="seg top" data-p="chamber"></div><div class="seg right" data-p="extension"></div>
       <div class="seg bottom" data-p="recoil"></div><div class="seg left" data-p="reset"></div>
     </div>
@@ -413,6 +413,12 @@ function checkTarget(lm,asp){
   for(const i of [27,28,31,32]){const p=lm[i];if((p.visibility??1)<.3)continue;
     if(Math.hypot((p.x-b.x)*asp,p.y-b.y)<b.r*1.15){bonusHit=true;return}}
 }
+function popExample(){ // the how-to-stand picture bursts when the child matches it
+  const dx=.16,x=mode==='demo'?dx:1-dx,y=.36,b={x,y,s:.3,dir:mode==='demo'?1:-1};
+  for(let i=0;i<40;i++)fx.shards.push(mkShard(b,.3));
+  fx.rings.push({x,y,t0:performance.now(),max:.5,col:'#fff'},{x,y,t0:performance.now()+90,max:.36,col:'#ff2a2a'});
+  sfx.boom();shake(2);hitFx();
+}
 function crackBoard(){
   const b=fx.board;if(!b||b.state!=='in')return;b.state='cracked';b.hit=performance.now();
   for(let i=0;i<7;i++){const a=R(0,6.28);b.cracks.push([[0,0],[Math.cos(a)*.45+R(-.12,.12),Math.sin(a)*.45+R(-.12,.12)],[Math.cos(a)*.98,Math.sin(a)*.98]])}
@@ -464,12 +470,14 @@ function readPose(lm,asp){
   const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const sh=mid(P(11),P(12)), hp=mid(P(23),P(24)), torso=D(sh,hp); if(torso<.03)return;
   const aL=P(27),aR=P(28),nose=P(0);
-  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.14*torso;det.front=(lm[11].x-lm[12].x)*asp>.68*torso;
+  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.14*torso;{const sw=(lm[11].x-lm[12].x)*asp,turn=Math.abs(lm[0].x-(lm[7].x+lm[8].x)/2)*asp;det.front=sw>.75*torso||(sw>.4*torso&&turn<.09*torso);} // facing the camera: wide shoulders, or face square to the camera
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
   // hands as signals: both high = ready, one high = stop
   const wL=P(15),wR=P(16),hi=p=>p.v>.4&&p.y<nose.y-.25*torso,nowT=performance.now();
   const both=hi(wL)&&hi(wR), one=!both&&(hi(wL)||hi(wR));
   det.bothSince=both?(det.bothSince||nowT):0;det.oneSince=one?(det.oneSince||nowT):0;
+  det.guard=wL.v>.35&&wR.v>.35&&wL.y<sh.y+.6*torso&&wR.y<sh.y+.6*torso; // both hands seen, and up
+  det.apart=Math.abs(aL.x-aR.x)>.3*torso;                                 // one foot forward, one back
   const dL=(aR.y-aL.y)/torso, lL=dL, lR=-dL; // how far one foot is above the other
   if(det.state==='idle'){
     const A3=(a,b,c)=>{const u={x:a.x-b.x,y:a.y-b.y},w={x:c.x-b.x,y:c.y-b.y};return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/((Math.hypot(u.x,u.y)*Math.hypot(w.x,w.y))||1))))*180/Math.PI};
@@ -535,7 +543,7 @@ function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=
 let lastVT=-1,live=null,kickWait=null;
 const EX_FROM=22.25,EX_TO=25.2; // the "full speed" part of the video: Kai side-on, one whole kick
 function exampleBox(){
-  const box=$('exBox'),v=$('exVid'),on=phase==='position'&&!$('train').hidden;
+  const box=$('exBox'),v=$('exVid'),on=phase==='stance'&&!$('train').hidden;
   if(on&&box.hidden){box.hidden=false;try{v.currentTime=EX_FROM;v.play().catch(()=>{})}catch(e){}}
   else if(!on&&!box.hidden){box.hidden=true;v.pause()}
   if(on&&(v.currentTime>=EX_TO||v.currentTime<EX_FROM-.3||v.ended)){try{v.currentTime=EX_FROM;v.play().catch(()=>{})}catch(e){}}
@@ -591,13 +599,17 @@ async function untilStance(id){let t=0;while(det.state!=='idle'||det.idle<3){awa
 const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
 try{pools.name=+localStorage.getItem('kaiNameLine')}catch(e){}
 const NAME_LINES=[n=>`${n}! Now that's a ninja name.`,n=>`${n}! I like it. Sounds fast.`,n=>`Whoa, ${n}. That name has power.`,n=>`${n}! I've been waiting for you.`,n=>`${n}. Strong name for a strong kicker.`,n=>`Hey ${n}! Good to meet you.`];
-const WARM=["There you are! Step back until I can see your head and your feet. Then turn sideways, like the picture. Look to your left or your right, and pick your best side.","I see you! Back up so I can see all of you. Then turn to the side, like the picture. You kick across the screen, not at me.","Looking good! Step back, head to feet. Then stand sideways like the picture, facing left or right. Your choice."];
+const WARM=["There you are! Step back until I can see the top of your head and both feet.","I see you! Back up so I can see all of you, head to feet.","Looking good! Step back until I can see your head and your feet."];
+const STANCE_GO=["Now get into your fighting stance, facing left or right, so I can see your front. You'll kick to the side, just like the picture.","Fighting stance! Face left or right, your choice, just like the picture. You kick across the screen, not at me.","Now stand like the picture. Turn to the side, left or right, hands up, ready to kick across the screen."];
+const INPOS=["Good, you're in position.","That's your stance. Perfect.","Boom! That's the position."];
 const HANDS_READY=["Raise both hands high when you're ready. And if you ever want to stop, hold one hand up high.","When you're ready, put both hands high in the sky. To stop, hold up one hand.","Both hands way up when you're ready to go. One hand up high means stop."];
 const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost you! Come back to the middle of the screen."],
   both:["You're too close. Step back so I can see all of you.","Too close! Back up until I can see your head and your feet."],
   head:["Back up so I can see your head.","I can't see your head. Take a step back."],
   feet:["I can't see your feet. Step back a little.","Back up so I can see your feet."],
   front:["Turn sideways, like the picture. Look to your left or your right.","Don't face me. Turn to the side, so you kick across the screen.","Turn your whole body sideways. Pick your best side, left or right."],
+  hands:["Hands up! Get your guard up, like the picture.","I need to see both hands up. Guard up!"],
+  stancefeet:["Get into your fighting stance. One foot forward, one foot back.","Step one foot back, like the picture."],
   back:["Keep facing that way, but switch sides so I can see both of your hands.","Stay facing that way. Just switch your feet, so I can see both hands."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const NOCOUNT={
@@ -658,13 +670,13 @@ async function enterTrain(m){
       $('stamp').textContent=loading?'GETTING MY EYES READY…':`HEAD ${det.head?'✓':'…'}   FEET ${det.feet?'✓':'…'}`;
       if(m!=='demo'&&lmFail){stamp('');$('frame').classList.remove('scanning');await say('I can see you, but my tracking did not load. Check the internet, then reload this page.');return}
       if(loading)continue;
-      const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':det.back?'back':det.off?'side':null;
+      const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.off?'side':null;
       ok=cur?0:ok+1;
       if(cur!==issue){issue=cur;since=now}
       if(cur&&now-since>1200&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>2500:now-lastAt>6500)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}
     }
     phase='ready'; // in place: the how-to-stand picture goes away
-    $('skipBtn').hidden=true;$('frame').classList.remove('scanning');stamp('LOCKED ON','lock');sfx.lock();hitFx();
+    $('skipBtn').hidden=true;$('skipBtn').textContent='Start without stepping back';$('frame').classList.remove('scanning');stamp('LOCKED ON','lock');sfx.lock();hitFx();
     await say(`${pick('in',INPLACE)} ${pick('hr',HANDS_READY)}`);alive(id);
     stamp('BOTH HANDS UP = GO','show');$('readyBtn').hidden=false;let go=false;readyGo=()=>go=true;
     for(let w=0;!go;w+=80){await sleep(80);alive(id);
@@ -672,10 +684,20 @@ async function enterTrain(m){
       if(det.bothSince&&performance.now()-det.bothSince>450)go=true;
       if(w>0&&w%9040===0){await say(pick('hr2',["Both hands high when you're ready!","Reach for the sky when you want to start."]));alive(id)}}
     $('readyBtn').hidden=true;stamp('');sfx.lock();
+    // now the picture: get into the stance, and it stays up until Kai sees it
+    phase='stance';det.frontLeg=null;say(pick('sgo',STANCE_GO));
+    {let ok=0,issue=null,since=0,last=null,lastAt=performance.now(),skip=false;skipGo=()=>skip=true;$('skipBtn').textContent='Start without the stance check';$('skipBtn').hidden=m==='demo';
+      for(let w=0;ok<8&&!skip;w+=80){await sleep(80);alive(id);const now=performance.now();
+        if(m==='demo'){if(w>1400)break;continue}
+        const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':det.back?'back':!det.guard?'hands':!det.apart?'stancefeet':null;
+        ok=cur?0:ok+1;if(cur!==issue){issue=cur;since=now}
+        if(cur&&now-since>1500&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>3000:now-lastAt>7000)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}}
+      $('skipBtn').hidden=true}
+    popExample();
     phase='train';det.frontLeg=null;used={best:false,worst:false,moti:false};
     let total=0;
     for(let side=1;side<=2;side++){
-    const recent=[];let streak=0,lead=side===1?`Here we go! Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
+    const recent=[];let streak=0,lead=side===1?`${pick('inpos',INPOS)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
     pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0,lastKnee=-9,slump=0;clearReplay();
     const extra=side===1?{stance:5,ball:[2,4,7,8][Math.floor(Math.random()*4)]}:{stance:-1,ball:Math.random()<.5?[4,5,7][Math.floor(Math.random()*3)]:-1};
     for(let n=1;n<=SET;n++){
