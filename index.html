@@ -715,15 +715,15 @@ async function enterTrain(m){
     $('readyBtn').hidden=true;stamp('');sfx.lock();
     // now the picture: get into the stance, and it stays up until Kai sees it
     phase='stance';det.spots=null;say(pick('sgo',STANCE_GO));
-    {let ok=0,issue=null,since=0,last=null,lastAt=performance.now(),skip=false,good=0,seen=0;const told={};skipGo=()=>skip=true;$('skipBtn').textContent='Start without the stance check';$('skipBtn').hidden=m==='demo';
-      for(let w=0;ok<6&&!skip;w+=80){await sleep(80);alive(id);const now=performance.now();
+    {let ok=0,issue=null,since=0,last=null,lastAt=performance.now(),skip=false,good=0,seen=0,prevT=performance.now();const told={};skipGo=()=>skip=true;$('skipBtn').textContent='Start without the stance check';$('skipBtn').hidden=m==='demo';
+      for(let w=0;ok<6&&!skip;w+=80){await sleep(80);alive(id);const now=performance.now(),dtG=Math.min(500,now-prevT);prevT=now;
         if(m==='demo'){if(w>1400)break;continue}
         // must fix: not on screen, or squarely facing the camera. Coached, but never a lock: back, hands, feet.
         const hard=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':null;
         const softAll=det.back?'back':!det.guard?'hands':!det.apart?'stancefeet':null, soft=softAll&&(told[softAll]||0)<2?softAll:null;
         const cur=hard||soft;ok=cur?0:ok+1;if(cur!==issue){issue=cur;since=now}
-        if(det.inView){seen+=80;if(seen>25000){tlog.events.push({t:Math.round(now),note:'stance gate opened: 25 seconds on screen',flags:flags(),pose:pts(live)});break}} // never a permanent lock
-        if(!hard){good+=80;if(good>9000){tlog.events.push({t:Math.round(now),note:'stance gate opened by time limit',flags:flags(),pose:pts(live)});break}} // on screen and turned for 9 seconds: let them start
+        if(det.inView){seen+=dtG;if(seen>25000){tlog.events.push({t:Math.round(now),note:'stance gate opened: 25 seconds on screen',flags:flags(),pose:pts(live)});break}} // never a permanent lock
+        if(!hard){good+=dtG;if(good>9000){tlog.events.push({t:Math.round(now),note:'stance gate opened by time limit',flags:flags(),pose:pts(live)});break}} // on screen and turned for 9 seconds: let them start
         if(cur&&now-since>1500&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>3000:now-lastAt>7000)){last=cur;lastAt=now;if(!hard)told[cur]=(told[cur]||0)+1;say(pick('h'+cur,HELP[cur]))}}
       $('skipBtn').hidden=true}
     popExample();
