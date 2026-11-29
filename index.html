@@ -304,6 +304,7 @@ function legPose(u,variant){
   let kf=KF.map(k=>k.slice());
   if(variant==='knee'){kf[1][1]=1.08;kf[2][1]=1.12;kf[3][1]=1.08}
   if(variant==='recoil'){kf[3]=[.68,.9,.12]}
+  if(variant==='weak'){kf[1]=[.28,.7,.9];kf[2]=[.48,.75,.1];kf[3]=[.68,.7,.9]}
   for(let i=0;i<kf.length-1;i++){const A=kf[i],B=kf[i+1];if(u<=B[0]){let t=(u-A[0])/(B[0]-A[0]);t=t*t*(3-2*t);return[A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]}}
   return[-.3,0];
 }
@@ -432,7 +433,7 @@ function readPose(lm,asp){
   if(lf<.12)s.down++;else s.down=0;
   if(performance.now()-s.t0>3500){det.state='idle';det.onPhase('reset');return}
   if(s.down>=3){det.state='idle';det.onPhase('reset');
-    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null})}
+    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null,weak:s.liftMax<.5})}
 }
 
 /* ---------- Frame + rail visuals ---------- */
@@ -501,6 +502,7 @@ const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost
   feet:["I can't see your feet. Step back a little.","Back up so I can see your feet."],
   back:["I can see your back. Turn around and face the other way."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
+const REDO=["Come on, let's not count that one. Kick higher!","Hey, you've got more than that. That one doesn't count.","Not counting that one. Get that knee up!"];
 const INPLACE=["That's it! I can see you, head to feet.","Perfect spot! I can see all of you.","Right there! Head to feet, I've got you."];
 const FIRST=["Okay, let's see your best front kick.","Here we go. Show me your best front kick.","Let's go. Best front kick."];
 const SHORT_OK=['Great kick.','Yes! That\'s it.','Nice kick.','Good job.','Sharp!','That\'s the way.'], BOOM=['YES!','BOOM!','SMASH!','NICE!'];
@@ -541,18 +543,20 @@ async function enterTrain(m){
     let total=0;
     for(let side=1;side<=2;side++){
     const recent=[];let streak=0,lead=side===1?`${pick('in',INPLACE)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('first',FIRST)} Ready…`;
-    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;
+    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0;
     for(let n=1;n<=SET;n++){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
       let kp=nextKick();
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
-      const variant=m==='demo'?({3:'hands',5:'knee',8:'recoil'})[n]:null;
+      const variant=m!=='demo'?null:(side===1&&n===6&&redo===0)?'weak':({3:'hands',5:'knee',8:'recoil'})[n];
       if(m==='demo')demoKick(variant);
       let r=await Promise.race([kp,sleep(4500).then(()=>null)]);alive(id);
       if(!r){await say(`Kick when you're ready. ${W[n].toUpperCase()}!`,{pitch:1.6});alive(id);if(m==='demo')demoKick(variant);r=await kp;alive(id)}
-      setTurn(false);setNum(n,true);
+      setTurn(false);
+      if(r.weak&&redo<2){redo++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';lead=pick('redo',REDO)+' Ready…';n--;continue}
+      redo=0;setNum(n,true);
       if(r.fault){fadeBoard();sfx.soft();streak=0}
       else{shatterBoard();hitFx();shout(BOOM[session.broken%BOOM.length]);session.broken++;streak++}
       setStreak(streak);
