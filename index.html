@@ -678,7 +678,8 @@ const FIX={knee:['A little higher with that knee!','Knee up first!','Lift that k
   hands:['Hands up!','Guard up!','Keep those hands up!','Protect your face!'],
   swing:['Knee up first, then kick!','Chamber first!','Fold that knee before you kick!'],leg:['Use your back leg!','Back leg, straight ahead!']};
 const AND_HANDS=[' And hands up!',' And keep that guard up!',' Hands stay up too!'];
-const NEXT=["Nice, let's see another one.","Good. Again.","Okay, next one.","Keep it going.","Nice. One more.","There you go. Again.","Good work. Next one.","Alright, another."]; // between kicks Kai keeps the child moving and does not judge
+const NEXT=["Good effort.","Okay, let's see another one.","Alright, again.","Good effort. One more.","Okay, next one.","Keep going.","Let's see it again.","Good work. Another one.","Here comes the next one."]; // between kicks Kai stays neutral: effort, never a grade
+const MAX_CORRECTIONS=3; // two or three meaningful corrections in a whole session is plenty; everything else is praise or encouragement
 const MIXED_NOTE=["Good work. Keep those kicks coming.","I like the effort. Stay sharp.","Nice rhythm. Keep it up.","You're working hard. Keep going."];
 const INTRO=["Okay, let's talk about that.","Quick tip.","Here's one thing to work on.","listen up.","Let me help you with something.","One thing.","Pause for a second."];
 const AGAIN=[t=>`Let's try it again${t}.`,t=>`Show me one${t}.`,t=>`This time${t}.`,t=>`Next one${t}.`];
@@ -691,7 +692,7 @@ const SIDE_OK=["Great job! This side looks great.","That side is sharp.","Nice w
 const WATCH=["Watch this one.","Check out your best kick.","Look at this one.","watch this."];
 const CHEER=['Yes!','Got it!','Smash!','Nice one!','Boom!','Too easy!'], MISS=["Too slow! Next one.","Missed it. Here comes another.","Quick! Get the next one."];
 const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'back leg'};
-let session={kicks:0,broken:0,last:null}, readyGo=()=>{}, skipGo=()=>{}, used={best:false,worst:false,moti:false};
+let session={kicks:0,broken:0,last:null,corr:0,lastCorr:false}, readyGo=()=>{}, skipGo=()=>{}, used={best:false,worst:false,moti:false};
 async function waitInView(id,m){ // never call a kick while the whole body is not on screen; nudge back into the stance, but do not stall
   if(m==='demo')return;let ok=0,last=-9999,t=0;
   while(ok<5){await sleep(80);alive(id);t+=80;const good=det.inView&&(det.sideOn||t>6000);ok=good?ok+1:0;
@@ -702,7 +703,7 @@ setInterval(()=>{ // one hand held high = stop
 },150);
 
 async function enterTrain(m){
-  const id=++run;mode=m;phase='warmup';session={kicks:0,broken:0,last:null};tlog.started=new Date().toISOString();tlog.events=[];tlog.kicks=[];tlog.sent=false;$('saveBtn').textContent='Save test data';
+  const id=++run;mode=m;phase='warmup';session={kicks:0,broken:0,last:null,corr:0,lastCorr:false};tlog.started=new Date().toISOString();tlog.events=[];tlog.kicks=[];tlog.sent=false;$('saveBtn').textContent='Save test data';
   det.state='idle';det.idle=0;kickWait=null;fx.board=null;fx.shards=[];fx.rings=[];fx.trail=[];
   show('train');pips();setNum(0,false);$('num').className='idle';setTurn(false);setPhase('none');setStreak(0);stamp('');
   $('modeChip').className='chip'+(m==='demo'?' demo':'');$('modeChip').innerHTML=m==='demo'?'TEST':'<i></i>LIVE';
@@ -755,7 +756,7 @@ async function enterTrain(m){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
       await waitInView(id,m);
-      if(m!=='demo'&&det.straight>5&&n-lastKnee>=3){lastKnee=n;await say(pick('knees',KNEES));alive(id);await sleep(300)}
+      if(m!=='demo'&&det.straight>5&&lastKnee<0){lastKnee=n;await say(pick('knees',KNEES));alive(id);await sleep(300)}
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
       let kp=nextKick();
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
@@ -768,7 +769,7 @@ async function enterTrain(m){
       const bad=r.unseen?'unseen':r.backward?'back':r.wrongLeg?'leg':r.swing?'swing':r.low?'low':null; // not a front kick: never counted
       if(bad==='unseen'){shut(clip);fadeBoard();$('num').className='idle';lead='Ready…';n--;continue}
       const twice=bad&&bad===prevBad;prevBad=bad;
-      if(twice&&redo<MAX_REDO&&notCounted<MAX_NOT_COUNTED){shut(clip);redo++;notCounted++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';slump++;
+      if(twice&&redo<MAX_REDO&&notCounted<MAX_NOT_COUNTED&&session.corr<MAX_CORRECTIONS){shut(clip);redo++;notCounted++;session.corr++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';slump++;
         let line=pick('nc'+bad,NOCOUNT[bad]);if(!used.worst&&name!=='ninja'){used.worst=true;line=`${name}, ${lowerFirst(line)}`}
         lead=line+' Ready…';n--;continue}
       if(bad)r.fault=CAP[bad];
@@ -783,9 +784,8 @@ async function enterTrain(m){
       if(n%NOTE_EVERY===0&&n<SET){
         // Kai watches three kicks, then teaches the one thing she saw more than once. One clear comment beats three shaky ones.
         const last3=recent.slice(-NOTE_EVERY),seen=k=>last3.filter(x=>x===k).length,f=['swing','leg','knee','recoil','hands'].find(k=>seen(k)>=2);
-        if(f){const [good,fix,tail]=NOTE[f];fb=`${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}`}
-        else if(last3.every(x=>!x))fb=pick('cnote',CLEAN_NOTE);
-        else fb=pick('mnote',MIXED_NOTE);
+        if(f&&session.corr<MAX_CORRECTIONS&&!session.lastCorr){session.corr++;session.lastCorr=true;const [good,fix,tail]=NOTE[f];fb=`${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}`}
+        else{session.lastCorr=false;fb=last3.filter(x=>!x).length>=2?pick('cnote',CLEAN_NOTE):pick('mnote',MIXED_NOTE)}
       }else fb=pick('next',NEXT);
       if(n<SET&&n%NOTE_EVERY!==0){if(n===extra.stance)fb+=' '+pick('smid',STANCE_MID);else if(n===extra.ball)fb+=' '+pick('ball',BALL)}
       if(n===SET){
