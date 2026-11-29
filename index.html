@@ -181,7 +181,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
   </div>
   <div class="cam-row">
     <button class="btn red" id="camBtn"><i></i>Turn Camera On</button>
-    <button class="link" id="demoBtn">No camera? Play the Demo</button>
+    <button class="link" id="demoBtn" hidden>Builder's test: sample movement</button>
   </div>
 </section>
 
@@ -341,7 +341,7 @@ function drawBody(ctx,w,h,lm){ // silhouette for the demo figure only
   ctx.strokeStyle='#EAEAEA';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=h*.05*demo.scale;
   for(const [i,j] of LINKS){ctx.beginPath();ctx.moveTo(lm[i].x*w,lm[i].y*h);ctx.lineTo(lm[j].x*w,lm[j].y*h);ctx.stroke()}
   ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(lm[0].x*w-(demo.flip?-1:1)*h*.012,lm[0].y*h,h*.055*demo.scale,0,7);ctx.fill();
-  ctx.font=`900 ${h*.034}px sans-serif`;ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('DEMO: sample movement, not a real child',h*.05,h*.075);
+  ctx.font=`900 ${h*.034}px sans-serif`;ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('BUILDER TEST: sample movement, not a real child',h*.05,h*.075);
 }
 function drawWire(ctx,w,h,lm,kickLeg){
   ctx.lineCap='round';ctx.lineWidth=Math.max(2,h*.006);
@@ -517,7 +517,7 @@ async function enterTrain(m){
   const id=++run;mode=m;phase='warmup';session={kicks:0,broken:0,last:null};
   det.state='idle';det.idle=0;kickWait=null;fx.board=null;fx.shards=[];fx.rings=[];fx.trail=[];
   show('train');pips();setNum(0,false);$('num').className='idle';setTurn(false);setPhase('none');setStreak(0);stamp('');
-  $('modeChip').className='chip'+(m==='demo'?' demo':'');$('modeChip').innerHTML=m==='demo'?'DEMO':'<i></i>LIVE';
+  $('modeChip').className='chip'+(m==='demo'?' demo':'');$('modeChip').innerHTML=m==='demo'?'TEST':'<i></i>LIVE';
   $('who').textContent=name;$('vid').hidden=m==='demo';$('cv').className=m==='demo'?'':'mirror';
   demo.scale=demo.target=1.5;demo.flip=false;$('readyBtn').hidden=true;$('skipBtn').hidden=true;$('frame').classList.remove('scanning');
   try{
@@ -639,9 +639,10 @@ $('watchBtn').onclick=refresher;$('goBtn').onclick=askCamera;
 $('camBtn').onclick=async()=>{
   $('camBtn').classList.remove('pulse');hush();const n=cleanName($('nameIn').value);if(n)name=n;
   try{await startCamera();enterTrain('live')}
-  catch(e){++run;say("I can't use the camera here. Tap Play the Demo and I'll show you how training works.")}
+  catch(e){++run;kaiOut();$('camBtn').classList.add('pulse');say("I can't see through the camera yet. Click the little camera at the top of Chrome, choose Allow, then tap Turn Camera On again.")}
 };
 $('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterTrain('demo')};
+if(location.hash==='#test')$('demoBtn').hidden=false; // builder's test only, never shown to a child
 $('readyBtn').onclick=()=>readyGo();$('skipBtn').onclick=()=>skipGo();
 addEventListener('keydown',e=>{if(e.code==='Space'&&phase==='warmup'&&!$('readyBtn').hidden){e.preventDefault();readyGo()}});
 $('doneBtn').onclick=finish;
