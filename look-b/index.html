@@ -140,6 +140,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
 @keyframes shout{0%{scale:0;opacity:0}15%{scale:1.3;opacity:1}30%,72%{scale:1;opacity:1}100%{scale:1;opacity:0}}
 #streak{height:34px;text-align:center;font-weight:900;font-style:italic;font-size:26px;letter-spacing:.06em;color:var(--hot);visibility:hidden}
 #streak.on{visibility:visible;animation:slam .35s cubic-bezier(.2,1.5,.3,1)}
+#sideLab{text-align:center;font-weight:900;font-size:15px;letter-spacing:.18em;color:var(--gray)}
 .pips{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
 .pip{height:30px;background:var(--steel);transform:skewX(-20deg)}
 .pip.clean{background:var(--hot);box-shadow:0 0 14px var(--hot)}.pip.try{background:var(--white)}
@@ -271,6 +272,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
     <aside class="rail">
       <div class="count"><span id="shout">YES!</span><span id="numLabel">KICK</span><div id="num" class="idle">0</div></div>
       <div id="streak">STREAK</div>
+      <div id="sideLab">SIDE 1 OF 2</div>
       <div class="pips" id="pips" aria-hidden="true"></div>
       <button class="btn red" id="readyBtn" hidden>I'm ready!</button>
       <button class="tiny" id="skipBtn" hidden>Start without stepping back</button>
@@ -383,7 +385,7 @@ function figure(now){
   let drop=0; if(variant==='hands'&&u!=null) drop=Math.sin(Math.PI*Math.min(1,u*1.15));
   const wri={x:lean+.11-.03*drop,y:hipH+TO-.03-.26*drop}, elb={x:lean+.07,y:hipH+TO-.12-.06*drop};
   const nose={x:lean+.03,y:hipH+TO+.1};
-  const s=demo.scale, P=p=>({x:.42+p.x*s/ASP,y:FLOOR-p.y*s,visibility:1});
+  const s=demo.scale, P=p=>({x:(demo.flip?.58:.42)+(demo.flip?-1:1)*p.x*s/ASP,y:FLOOR-p.y*s,visibility:1});
   const lm=[];for(let i=0;i<33;i++)lm.push({x:.5,y:.5,visibility:0});
   lm[0]=P(nose);lm[11]=P(sho);lm[12]=P(sho);lm[13]=P(elb);lm[14]=P({x:elb.x+.02,y:elb.y});lm[15]=P(wri);lm[16]=P({x:wri.x-.03,y:wri.y-.03});
   lm[23]=P(hip);lm[24]=P(hip);lm[25]=P(sKnee);lm[26]=P(knee);lm[27]=P(sAnk);lm[28]=P(ank);
@@ -400,7 +402,7 @@ function drawBody(ctx,w,h,lm){ // silhouette for the demo figure only
   ctx.fillStyle='#D40000';ctx.fillRect(0,h*FLOOR+h*.012,w,h*.012);
   ctx.strokeStyle='#EAEAEA';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=h*.05*demo.scale;
   for(const [i,j] of LINKS){ctx.beginPath();ctx.moveTo(lm[i].x*w,lm[i].y*h);ctx.lineTo(lm[j].x*w,lm[j].y*h);ctx.stroke()}
-  ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(lm[0].x*w-h*.012,lm[0].y*h,h*.055*demo.scale,0,7);ctx.fill();
+  ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(lm[0].x*w-(demo.flip?-1:1)*h*.012,lm[0].y*h,h*.055*demo.scale,0,7);ctx.fill();
   ctx.font=`900 ${h*.034}px sans-serif`;ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('DEMO: sample movement, not a real child',h*.05,h*.075);
 }
 function drawWire(ctx,w,h,lm,kickLeg){
@@ -477,7 +479,7 @@ function readPose(lm,asp){
   const dL=(aR.y-aL.y)/torso, lL=dL, lR=-dL; // how far one foot is above the other
   if(det.state==='idle'){
     det.idle++;if(fx.trail.length)fx.trail.shift();
-    if(Math.max(lL,lR)>.28){det.state='up';det.leg=lR>lL?'R':'L';det.idle=0;det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now()};det.onPhase('chamber')}
+    if(Math.max(lL,lR)>.22){det.state='up';det.leg=lR>lL?'R':'L';det.idle=0;det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now()};det.onPhase('chamber')}
     return;
   }
   const Rr=det.leg==='R', hipL=P(Rr?24:23), knee=P(Rr?26:25), ank=Rr?aR:aL, s=det.st, lf=Rr?lR:lL;
@@ -485,15 +487,15 @@ function readPose(lm,asp){
   s.liftMax=Math.max(s.liftMax,lf); s.knee=Math.max(s.knee,(hipL.y-knee.y)/torso);
   const v1={x:hipL.x-knee.x,y:hipL.y-knee.y}, v2={x:ank.x-knee.x,y:ank.y-knee.y};
   const ang=Math.acos(Math.max(-1,Math.min(1,(v1.x*v2.x+v1.y*v2.y)/((Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y))||1))))*180/Math.PI;
-  const reach=Math.abs(ank.x-hipL.x)/torso;
-  if(!s.ext&&ang>140&&(reach>.6||lf>.6)){s.ext=true;det.onPhase('extension')}
+  const reach=Math.abs(ank.x-hipL.x)/torso;s.reachMax=Math.max(s.reachMax||0,reach);
+  if(!s.ext&&ang>140&&(reach>.5||lf>.6)){s.ext=true;det.onPhase('extension')}
   if(s.ext&&!s.recoil&&ang<115&&lf>.2){s.recoil=true;det.onPhase('recoil')}
   const ws=[P(15),P(16)].filter(p=>p.v>.5);
   if(ws.length&&ws.every(p=>p.y>sh.y+.55*torso))s.hands++;
   if(lf<.12)s.down++;else s.down=0;
   if(performance.now()-s.t0>3500){det.state='idle';det.onPhase('reset');return}
   if(s.down>=3){det.state='idle';det.onPhase('reset');
-    if(s.ext||s.liftMax>.45)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null})}
+    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null})}
 }
 
 /* ---------- Frame + rail visuals ---------- */
@@ -578,7 +580,7 @@ async function enterTrain(m){
   show('train');pips();setNum(0,false);$('num').className='idle';setTurn(false);setPhase('none');setStreak(0);stamp('');
   $('modeChip').className='chip'+(m==='demo'?' demo':'');$('modeChip').innerHTML=m==='demo'?'DEMO':'<i></i>LIVE';
   $('who').textContent=name;$('vid').hidden=m==='demo';$('cv').className=m==='demo'?'':'mirror';
-  demo.scale=demo.target=1.5;$('readyBtn').hidden=true;$('skipBtn').hidden=true;$('frame').classList.remove('scanning');
+  demo.scale=demo.target=1.5;demo.flip=false;$('readyBtn').hidden=true;$('skipBtn').hidden=true;$('frame').classList.remove('scanning');
   try{
     await say(pick('warm',WARM)(name));alive(id);
     $('readyBtn').hidden=false;$('readyBtn').focus();
@@ -599,7 +601,10 @@ async function enterTrain(m){
     }
     $('skipBtn').hidden=true;$('frame').classList.remove('scanning');stamp('LOCKED ON','lock');sfx.lock();hitFx();
     phase='train';
-    const recent=[];let streak=0,lead=`${pick('in',INPLACE)} ${pick('first',FIRST)} Ready…`;
+    let total=0;
+    for(let side=1;side<=2;side++){
+    const recent=[];let streak=0,lead=side===1?`${pick('in',INPLACE)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('first',FIRST)} Ready…`;
+    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;
     for(let n=1;n<=SET;n++){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
@@ -615,15 +620,25 @@ async function enterTrain(m){
       else{shatterBoard();hitFx();shout(BOOM[session.broken%BOOM.length]);session.broken++;streak++}
       setStreak(streak);
       $('pips').children[n-1].className='pip '+(r.fault?'try':'clean');
-      session.kicks=n;if(r.fault)session.last=r.fault;recent.push(r.fault);
+      session.kicks=total+n;if(r.fault)session.last=r.fault;recent.push(r.fault);
       let fb;
       if(n%NOTE_EVERY===0&&n<SET){
         const f=recent.slice(-NOTE_EVERY).filter(Boolean).pop();
         if(f){const [good,fix,tail]=NOTE[f];fb=`${r.fault?'Good try.':'Good job.'} Okay ${name}, let's talk about that. ${good}, but ${fix}. Let's try it again${tail}.`}
         else fb=`Good job, ${name}. That's the way. Can you bring that knee even higher?`;
       }else fb=r.fault?SHORT_FIX[r.fault]:pick('ok',SHORT_OK);
-      if(n===SET){await say(`${fb} Great job, ${name}! This side looks great.`);alive(id)}
+      if(n===SET){
+        const close=(!recent[SET-1]&&!recent[SET-2])?`Great job, ${name}! This side looks great.`:`Great effort, ${name}! Let's rest that leg.`;
+        if(side===1){
+          await say(`${fb} ${close} Now turn all the way around and face the other way. This is different from class. With me, you turn around.`);alive(id);
+          const d0=pose?pose.dir:1;if(m==='demo')demo.flip=true;let t=0,okc=0;
+          while(t<9000&&okc<6){await sleep(100);alive(id);t+=100;okc=(pose&&pose.dir!==d0&&det.inView&&det.state==='idle')?okc+1:0}
+          $('num').textContent='0';$('num').className='idle';
+        }else{await say(`${fb} ${close}`);alive(id)}
+      }
       else lead=fb+(n+1===SET?' Last one, best one.':'')+' Ready…';
+    }
+    total+=SET;
     }
     finish();
   }catch(e){if(e!=='stop')console.error(e)}
