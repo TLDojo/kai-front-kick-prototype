@@ -105,6 +105,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
 @keyframes scan{to{top:100%}}
 .stamp{position:absolute;left:50%;top:26px;translate:-50% 0;font-weight:900;font-style:italic;font-size:44px;letter-spacing:.04em;padding:6px 26px;background:var(--black);color:var(--white);border:4px solid var(--white);transform:skewX(-10deg);white-space:nowrap;opacity:0;pointer-events:none}
 .stamp.find{opacity:1;animation:blink .8s ease-in-out infinite}
+.stamp.show{opacity:1;background:var(--red)}
 .stamp.lock{opacity:1;background:var(--red);animation:slam .4s cubic-bezier(.2,1.5,.3,1) both,fadeOut .5s ease-in 1.4s forwards}
 @keyframes fadeOut{to{opacity:0}}
 .seg{position:absolute;background:var(--steel)}
@@ -433,7 +434,7 @@ function readPose(lm,asp){
   if(lf<.12)s.down++;else s.down=0;
   if(performance.now()-s.t0>3500){det.state='idle';det.onPhase('reset');return}
   if(s.down>=3){det.state='idle';det.onPhase('reset');
-    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null,weak:s.liftMax<.5})}
+    if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':s.hands>4?'hands':null,weak:s.liftMax<.5,knee:s.knee,t0:s.t0})}
 }
 
 /* ---------- Frame + rail visuals ---------- */
@@ -466,29 +467,52 @@ async function loadTracker(){
   }catch(e){lmFail=true;console.warn('tracker',e)}
 }
 function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null}
-let lastVT=-1,live=null;
+let lastVT=-1,live=null,kickWait=null;
 function loop(now){
   requestAnimationFrame(loop);drawAmb();
   if($('train').hidden)return;
   const cv=$('cv'),ctx=cv.getContext('2d');
+  if(replaying){
+    const fs=replaying.frames,f=fs[Math.min(fs.length-1,Math.floor((performance.now()-replaying.t0)/(1000/14)))];
+    if(f.bmp)ctx.drawImage(f.bmp,0,0,cv.width,cv.height);else drawBody(ctx,cv.width,cv.height,f.lm);
+    drawWire(ctx,cv.width,cv.height,f.lm,null);return;
+  }
+  const recOn=phase==='train'&&(kickWait||det.state==='up');
   if(mode==='demo'){
     if(cv.width!==1280){cv.width=1280;cv.height=720}
-    const lm=figure(now);drawBody(ctx,cv.width,cv.height,lm);drawWire(ctx,cv.width,cv.height,lm,det.state==='up'?det.leg:null);readPose(lm,ASP);
+    const lm=figure(now);drawBody(ctx,cv.width,cv.height,lm);drawWire(ctx,cv.width,cv.height,lm,det.state==='up'?det.leg:null);readPose(lm,ASP);if(recOn)recFrame(null,lm);
   }else{
     const v=$('vid');if(!v.videoWidth)return;
     if(cv.width!==v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight}
     ctx.clearRect(0,0,cv.width,cv.height);
     if(landmarker&&v.currentTime!==lastVT){lastVT=v.currentTime;
       try{const r=landmarker.detectForVideo(v,now);const lm=r.landmarks&&r.landmarks[0];
-        if(lm){live=lm;readPose(lm,cv.width/cv.height)}else{live=null;det.inView=det.head=det.feet=det.present=false}}catch(e){}}
+        if(lm){live=lm;readPose(lm,cv.width/cv.height);if(recOn)recFrame(v,lm)}else{live=null;det.inView=det.head=det.feet=det.present=false}}catch(e){}}
     if(live)drawWire(ctx,cv.width,cv.height,live,det.state==='up'?det.leg:null);
   }
   drawFx(ctx,cv.width,cv.height,now);
 }
 requestAnimationFrame(loop);
 
+/* ---------- Replay of the child's own best kick: held in memory for the session only, never saved or sent ---------- */
+let ring=[],best=null,replaying=null;
+const shut=fs=>fs.forEach(f=>{try{f.bmp&&f.bmp.close()}catch(e){}});
+function recFrame(v,lm){
+  const t=performance.now(),copy=lm.map(p=>({x:p.x,y:p.y,visibility:p.visibility}));
+  const add=bmp=>{ring.push({t,bmp,lm:copy});while(ring.length>90)shut([ring.shift()])};
+  if(!v)return add(null);
+  try{createImageBitmap(v,{resizeWidth:640,resizeHeight:360}).then(add).catch(()=>{})}catch(e){}
+}
+function takeClip(r){const fs=ring.filter(f=>f.t>=r.t0-350).sort((a,b)=>a.t-b.t);shut(ring.filter(f=>f.t<r.t0-350));ring=[];return fs}
+function keepIfBest(r,fs){const score=(r.fault?0:10)+r.knee;if(fs.length>=6&&(!best||score>best.score)){if(best)shut(best.frames);best={frames:fs,score}}else shut(fs)}
+function clearReplay(){replaying=null;if(best)shut(best.frames);best=null;shut(ring);ring=[]}
+async function replay(id){
+  if(!best)return;const fs=best.frames;best=null;
+  stamp('YOUR BEST KICK','show');replaying={frames:fs,t0:performance.now()};tone(300,.3,.1,'sine',.08,700);
+  await sleep(fs.length*(1000/14)+500);replaying=null;stamp('');shut(fs);alive(id);
+}
+
 /* ---------- Coaching flow ---------- */
-let kickWait=null;
 det.onKick=r=>{if(kickWait){const k=kickWait;kickWait=null;k(r)}};
 const nextKick=()=>new Promise(r=>kickWait=r);
 async function untilStance(id){let t=0;while(det.state!=='idle'||det.idle<3){await sleep(40);alive(id);if((t+=40)>1500)break}}
@@ -543,7 +567,7 @@ async function enterTrain(m){
     let total=0;
     for(let side=1;side<=2;side++){
     const recent=[];let streak=0,lead=side===1?`${pick('in',INPLACE)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('first',FIRST)} Ready…`;
-    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0;
+    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0;clearReplay();
     for(let n=1;n<=SET;n++){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
@@ -554,9 +578,9 @@ async function enterTrain(m){
       if(m==='demo')demoKick(variant);
       let r=await Promise.race([kp,sleep(4500).then(()=>null)]);alive(id);
       if(!r){await say(`Kick when you're ready. ${W[n].toUpperCase()}!`,{pitch:1.6});alive(id);if(m==='demo')demoKick(variant);r=await kp;alive(id)}
-      setTurn(false);
-      if(r.weak&&redo<2){redo++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';lead=pick('redo',REDO)+' Ready…';n--;continue}
-      redo=0;setNum(n,true);
+      setTurn(false);const clip=takeClip(r);
+      if(r.weak&&redo<2){shut(clip);redo++;fadeBoard();sfx.soft();streak=0;setStreak(0);$('num').className='idle';lead=pick('redo',REDO)+' Ready…';n--;continue}
+      redo=0;setNum(n,true);keepIfBest(r,clip);
       if(r.fault){fadeBoard();sfx.soft();streak=0}
       else{shatterBoard();hitFx();shout(BOOM[session.broken%BOOM.length]);session.broken++;streak++}
       setStreak(streak);
@@ -570,12 +594,14 @@ async function enterTrain(m){
       }else fb=r.fault?SHORT_FIX[r.fault]:pick('ok',SHORT_OK);
       if(n===SET){
         const close=(!recent[SET-1]&&!recent[SET-2])?`Great job, ${name}! This side looks great.`:`Great effort, ${name}! Let's rest that leg.`;
+        await say(`${fb} ${close}`);alive(id);
+        if(best){await say(pick('watch',[`Watch this one, ${name}.`,`Check out your best kick, ${name}.`,`Look at this one, ${name}.`]));alive(id);await replay(id)}
         if(side===1){
-          await say(`${fb} ${close} Now turn all the way around and face the other way. This is different from class. With me, you turn around.`);alive(id);
+          await say("Now turn all the way around and face the other way. This is different from class. With me, you turn around.");alive(id);
           const d0=pose?pose.dir:1;if(m==='demo')demo.flip=true;let t=0,okc=0;
           while(t<9000&&okc<6){await sleep(100);alive(id);t+=100;okc=(pose&&pose.dir!==d0&&det.inView&&det.state==='idle')?okc+1:0}
           $('num').textContent='0';$('num').className='idle';
-        }else{await say(`${fb} ${close}`);alive(id)}
+        }
       }
       else lead=fb+(n+1===SET?' Last one, best one.':'')+' Ready…';
     }
@@ -585,7 +611,7 @@ async function enterTrain(m){
   }catch(e){if(e!=='stop')console.error(e)}
 }
 async function finish(){
-  ++run;hush();phase='finish';setTurn(false);stopCamera();show('finish');
+  ++run;hush();phase='finish';setTurn(false);clearReplay();stamp('');stopCamera();show('finish');
   const k=session.kicks;if(k){burst(1050,300,90);sfx.lock()}
   const line=k===0?`Good to see you, ${name}. See you next time!`
     :session.last?`${k} kicks today, ${name}. That's real work. Keep working on your ${WORK[session.last]}. See you next time!`
