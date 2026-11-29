@@ -262,7 +262,18 @@ function caption(t){
   step();typer=setInterval(step,22);
 }
 function talking(on){$('coach').classList.toggle('talking',on)}
-const tlog={started:null,events:[],kicks:[]};
+const LOOK='A';
+// Kai's store. This key can only ADD a test session: it cannot read, change or delete anything.
+const STORE={url:'https://jokqvpprmrustdqxsqej.supabase.co',key:'sb_publishable_9b6Z-n7u-0FiHodINkDIAg_VXO9WT-_'};
+const tlog={started:null,events:[],kicks:[],sent:false};
+async function sendTestData(){ // automatic, at the end of every camera session: numbers only, no picture or video
+  if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;$('saveBtn').textContent='Sending test data…';
+  try{
+    const r=await fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},
+      body:JSON.stringify({look:LOOK,child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.kicks,video_size:tlog.video||null,settings:{MIN_FOOT,TARGET_H,PACE,SET},events:tlog.events,kicks:tlog.kicks})});
+    if(!r.ok)throw new Error(r.status);$('saveBtn').textContent='Test data sent ✓';
+  }catch(e){tlog.sent=false;$('saveBtn').textContent='Could not send. Tap to save test data as a file'}
+}
 const pts=lm=>lm?lm.map(p=>[+p.x.toFixed(4),+p.y.toFixed(4),+((p.visibility??1)).toFixed(2)]):null;
 const flags=()=>({phase,state:det.state,inView:det.inView,head:det.head,feet:det.feet,front:det.front,back:det.back,guard:det.guard,apart:det.apart,far:det.far,straight:det.straight,spots:det.spots||null});
 function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performance.now()),said:text,flags:flags(),pose:pts(live)})}
@@ -667,7 +678,7 @@ setInterval(()=>{ // one hand held high = stop
 },150);
 
 async function enterTrain(m){
-  const id=++run;mode=m;phase='warmup';session={kicks:0,broken:0,last:null};tlog.started=new Date().toISOString();tlog.events=[];tlog.kicks=[];$('saveBtn').textContent='Save test data';
+  const id=++run;mode=m;phase='warmup';session={kicks:0,broken:0,last:null};tlog.started=new Date().toISOString();tlog.events=[];tlog.kicks=[];tlog.sent=false;$('saveBtn').textContent='Save test data';
   det.state='idle';det.idle=0;kickWait=null;fx.board=null;fx.shards=[];fx.rings=[];fx.trail=[];
   show('train');pips();setNum(0,false);$('num').className='idle';setTurn(false);setPhase('none');setStreak(0);stamp('');
   $('modeChip').className='chip'+(m==='demo'?' demo':'');$('modeChip').innerHTML=m==='demo'?'TEST':'<i></i>LIVE';
@@ -793,13 +804,14 @@ async function bonus(id,m){
   await say(hits===NT?`All ${NT} targets! Nothing gets past you.`:hits?`${hits} targets smashed. Nice work.`:"Tough round. We'll get them next time.");alive(id);
 }
 async function finish(){
-  ++run;hush();phase='finish';setTurn(false);clearReplay();stamp('');stopCamera();show('finish');
+  ++run;hush();phase='finish';setTurn(false);clearReplay();stamp('');tlog.video=[$('vid').videoWidth,$('vid').videoHeight];stopCamera();show('finish');
   const k=session.kicks;if(k){burst(1050,300,90);sfx.lock()}
   const line=k===0?`Good to see you, ${name}. See you next time!`
     :session.last?`${k} kicks today, ${name}. That's real work. Keep working on your ${WORK[session.last]}. See you next time!`
     :`${k} kicks today, ${name}. Sharp kicks. I'm proud of your effort. See you next time!`;
   $('recap').textContent=line;
   try{await say(line)}catch(e){}
+  sendTestData();
 }
 
 /* ---------- Welcome flow ---------- */
