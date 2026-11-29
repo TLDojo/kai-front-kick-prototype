@@ -280,7 +280,7 @@ async function sendTestData(){ // automatic, at the end of every camera session:
   }catch(e){tlog.sent=false;$('saveBtn').textContent='Could not send. Tap to save test data as a file'}
 }
 const pts=lm=>lm?lm.map(p=>[+p.x.toFixed(4),+p.y.toFixed(4),+((p.visibility??1)).toFixed(2)]):null;
-const flags=()=>({phase,state:det.state,inView:det.inView,head:det.head,feet:det.feet,front:det.front,back:det.back,guard:det.guard,apart:det.apart,far:det.far,straight:det.straight,spots:det.spots||null});
+const flags=()=>({phase,state:det.state,inView:det.inView,head:det.head,feet:det.feet,front:det.front,back:det.back,guard:det.guard,stance:det.stance,len:det.len&&+det.len.toFixed(2),far:det.far,straight:det.straight,spots:det.spots||null});
 function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performance.now()),said:text,flags:flags(),pose:pts(live)})}
 function saveTestData(){
   const d=new Date(),pad=n=>String(n).padStart(2,'0');
@@ -497,14 +497,18 @@ function readPose(lm,asp){
   const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const sh=mid(P(11),P(12)), hp=mid(P(23),P(24)), torso=D(sh,hp); if(torso<.03)return;
   const aL=P(27),aR=P(28),nose=P(0);
-  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.far=det.inView&&(Math.max(aL.y,aR.y)-nose.y)<.55;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.3*torso;det.front=(lm[11].x-lm[12].x)*asp>.64*torso; // facing the camera = shoulders look wide. The head is not used: a child in their stance looks at the screen.
+  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.far=det.inView&&(Math.max(aL.y,aR.y)-nose.y)<.55;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.3*torso;{const sw=(lm[11].x-lm[12].x)*asp/torso,nose_off=Math.abs(lm[0].x-(lm[7].x+lm[8].x)/2)*asp/torso,len=Math.abs(lm[27].x-lm[28].x)*asp/torso;
+    const toe=Math.max(Math.abs(lm[31].x-lm[27].x),Math.abs(lm[32].x-lm[28].x))*asp/torso;
+    det.len=len;det.front=sw>.42&&nose_off<.05&&len<.65;      // squarely facing the camera
+    det.stance=len>=.75&&toe>=.12;                             // feet set front to back, front toes pointing across the screen
+    det.sideOn=len>=.5;}
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
   // hands as signals: both high = ready, one high = stop
   const wL=P(15),wR=P(16),hi=p=>p.v>.4&&p.y<nose.y-.25*torso,nowT=performance.now();
   const both=hi(wL)&&hi(wR), one=!both&&(hi(wL)||hi(wR));
   det.bothSince=both?(det.bothSince||nowT):0;det.oneSince=one?(det.oneSince||nowT):0;
   {const up=p=>p.v>.35&&p.y<sh.y+.6*torso,low=p=>p.v>.6&&p.y>sh.y+.75*torso;det.guard=(up(wL)||up(wR))&&!low(wL)&&!low(wR);} // a hand seen up, and none clearly hanging down
-  det.apart=Math.abs(aL.x-aR.x)>.3*torso;                                 // one foot forward, one back
+  det.apart=det.stance;
   const dL=(aR.y-aL.y)/torso, lL=dL, lR=-dL; // how far one foot is above the other
   if(det.state==='idle'){
     const A3=(a,b,c)=>{const u={x:a.x-b.x,y:a.y-b.y},w={x:c.x-b.x,y:c.y-b.y};return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/((Math.hypot(u.x,u.y)*Math.hypot(w.x,w.y))||1))))*180/Math.PI};
@@ -638,7 +642,7 @@ const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost
   front:["Turn sideways, like the picture. Look to your left or your right.","Don't face me. Turn to the side, so you kick across the screen.","Turn your whole body sideways. Pick your best side, left or right."],
   far:["Come a little closer. I want to see you nice and big.","Take a step toward me. Not too close!","You're a long way back. Come a bit closer."],
   hands:["Hands up! Get your guard up, like the picture.","I need to see both hands up. Guard up!"],
-  stancefeet:["Get into your fighting stance. One foot forward, one foot back.","Step one foot back, like the picture."],
+  stancefeet:["Now set your feet like the picture. One foot forward, one foot back, pointing across the screen.","Step one foot back, like the picture. Turn your feet to the side.","Fighting stance! Front foot toward your target, back foot behind you."],
   back:["Keep facing that way, but switch sides so I can see both of your hands.","Stay facing that way. Just switch your feet, so I can see both hands."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const NOCOUNT={
@@ -673,10 +677,10 @@ const WATCH=["Watch this one.","Check out your best kick.","Look at this one.","
 const CHEER=['Yes!','Got it!','Smash!','Nice one!','Boom!','Too easy!'], MISS=["Too slow! Next one.","Missed it. Here comes another.","Quick! Get the next one."];
 const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'back leg'};
 let session={kicks:0,broken:0,last:null}, readyGo=()=>{}, skipGo=()=>{}, used={best:false,worst:false,moti:false};
-async function waitInView(id,m){ // never count or call a kick while the whole body is not on screen
-  if(m==='demo')return;let ok=0,last=0,t=0;
-  while(ok<5){await sleep(80);alive(id);t+=80;const good=det.inView&&!det.front;ok=good?ok+1:0;
-    if(!good&&t-last>4000){last=t;const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':'front';await say(pick('h'+cur,HELP[cur]));alive(id)}}
+async function waitInView(id,m){ // never call a kick while the whole body is not on screen; nudge back into the stance, but do not stall
+  if(m==='demo')return;let ok=0,last=-9999,t=0;
+  while(ok<5){await sleep(80);alive(id);t+=80;const good=det.inView&&(det.sideOn||t>6000);ok=good?ok+1:0;
+    if(!good&&t-last>4000){last=t;const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':'stancefeet';await say(pick('h'+cur,HELP[cur]));alive(id)}}
 }
 setInterval(()=>{ // one hand held high = stop
   if((phase==='train'||phase==='bonus')&&mode==='live'&&det.present&&det.state==='idle'&&det.oneSince&&performance.now()-det.oneSince>1500){det.oneSince=0;finish()}
@@ -715,16 +719,15 @@ async function enterTrain(m){
     $('readyBtn').hidden=true;stamp('');sfx.lock();
     // now the picture: get into the stance, and it stays up until Kai sees it
     phase='stance';det.spots=null;say(pick('sgo',STANCE_GO));
-    {let ok=0,issue=null,since=0,last=null,lastAt=performance.now(),skip=false,good=0,seen=0,prevT=performance.now();const told={};skipGo=()=>skip=true;$('skipBtn').textContent='Start without the stance check';$('skipBtn').hidden=m==='demo';
-      for(let w=0;ok<6&&!skip;w+=80){await sleep(80);alive(id);const now=performance.now(),dtG=Math.min(500,now-prevT);prevT=now;
+    {let ok=0,issue=null,since=0,last=null,lastAt=performance.now(),skip=false,seen=0,prevT=performance.now(),shown=performance.now(),backTold=0;skipGo=()=>skip=true;$('skipBtn').textContent='Start without the stance check';$('skipBtn').hidden=m==='demo';
+      for(let w=0;!skip;w+=80){await sleep(80);alive(id);const now=performance.now(),dtG=Math.min(500,now-prevT);prevT=now;
         if(m==='demo'){if(w>1400)break;continue}
-        // must fix: not on screen, or squarely facing the camera. Coached, but never a lock: back, hands, feet.
-        const hard=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':null;
-        const softAll=det.back?'back':!det.guard?'hands':!det.apart?'stancefeet':null, soft=softAll&&(told[softAll]||0)<2?softAll:null;
-        const cur=hard||soft;ok=cur?0:ok+1;if(cur!==issue){issue=cur;since=now}
-        if(det.inView){seen+=dtG;if(seen>25000){tlog.events.push({t:Math.round(now),note:'stance gate opened: 25 seconds on screen',flags:flags(),pose:pts(live)});break}} // never a permanent lock
-        if(!hard){good+=dtG;if(good>9000){tlog.events.push({t:Math.round(now),note:'stance gate opened by time limit',flags:flags(),pose:pts(live)});break}} // on screen and turned for 9 seconds: let them start
-        if(cur&&now-since>1500&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>3000:now-lastAt>7000)){last=cur;lastAt=now;if(!hard)told[cur]=(told[cur]||0)+1;say(pick('h'+cur,HELP[cur]))}}
+        // the child must do what the picture shows: turn, set the feet, hands up. Showing the back is coached twice, then let go.
+        let cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':!det.stance?'stancefeet':!det.guard?'hands':(det.back&&backTold<2)?'back':null;
+        ok=cur?0:ok+dtG;if(cur!==issue){issue=cur;since=now}
+        if(ok>=800&&now-shown>2500)break;                       // held for most of a second, and the picture has been up long enough to look at
+        if(det.inView){seen+=dtG;if(seen>30000){tlog.events.push({t:Math.round(now),note:'stance gate opened: 30 seconds on screen without matching',flags:flags(),pose:pts(live)});break}} // never a permanent lock
+        if(cur&&now-since>1500&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>3000:now-lastAt>6500)){last=cur;lastAt=now;if(cur==='back')backTold++;say(pick('h'+cur,HELP[cur]))}}
       $('skipBtn').hidden=true}
     popExample();
     phase='train';det.spots=null;used={best:false,worst:false,moti:false};
