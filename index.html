@@ -256,15 +256,16 @@ function caption(t){
   step();typer=setInterval(step,22);
 }
 function talking(on){$('coach').classList.toggle('talking',on)}
-let lastName=-1e9;
-function nameTok(t){
-  const ok=performance.now()-lastName>14000;let used=false;
+let lastName=-1e9,utter=0,lastNameU=-99;
+function nameTok(t,isNumber){
+  if(!isNumber)utter++;
+  const ok=performance.now()-lastName>40000&&utter-lastNameU>=5;let used=false;
   t=t.replace(/\{name, \}|\{, name\}/g,m=>{if(!ok||used)return '';used=true;return m[1]===','?`, ${name}`:`${name}, `});
-  if(used||(name!=='ninja'&&t.includes(name)))lastName=performance.now();
+  if(used||(name!=='ninja'&&t.includes(name))){lastName=performance.now();lastNameU=utter}
   return t.replace(/^([a-z])/,c=>c.toUpperCase());
 }
 function say(text,o={}){
-  text=nameTok(text);caption(text);
+  text=nameTok(text,!!o.pitch);caption(text);
   return new Promise(res=>{
     let done=false;const fin=()=>{if(done)return;done=true;talking(false);res()};
     talking(true);
@@ -365,17 +366,23 @@ function spawnBoard(n){
   if(!pose)pose={hip:{x:.45,y:.6},torso:.2,asp:ASP,dir:1};
   const r=Math.max(.14,pose.torso*.62), rx=r/pose.asp;
   const x=Math.min(1-rx-.01,Math.max(rx+.01,pose.hip.x+pose.dir*2.15*pose.torso/pose.asp));
-  const y=Math.min(1-r-.02,Math.max(r+.02,pose.hip.y-.2*pose.torso));
+  const y=Math.min(1-r-.02,Math.max(r+.02,pose.hip.y-.75*pose.torso)); // chest level
   fx.board={x,y,r,s:r*1.5,n,dir:pose.dir,born:performance.now(),state:'in',cracks:[],pulse:performance.now()};
   fx.rings.push({x,y,t0:performance.now(),max:r*2.2,col:'#fff'});
 }
 let bonusHit=false;
+let bonusPlan=[];
+function planTargets(){ // heights in torso lengths from the hip: plus is lower, minus is higher
+  const mid=[[1.1,.9],[.75,.9],[-.05,.8],[-.45,.7],[-.8,.55]].sort(()=>Math.random()-.5);
+  const first=Math.random()<.5?1:-1;
+  bonusPlan=[...mid,[-1.12,.45]].map(([h,x],i)=>({h:h+R(-.08,.08),x:x+R(-.08,.12),side:i%2?-first:first})); // the last one is the really high one
+}
 function spawnTarget(k){
   if(!pose)pose={hip:{x:.5,y:.6},torso:.2,asp:ASP,dir:1};
-  const sx=k%2?1:-1, r=Math.max(.085,pose.torso*.42), rx=r/pose.asp;
-  const x=Math.min(1-rx-.02,Math.max(rx+.02,pose.hip.x+sx*R(.55,1.15)*pose.torso/pose.asp));
-  const y=Math.min(.93-r,Math.max(r+.05,pose.hip.y+R(-.1,.6)*pose.torso));
-  fx.board={x,y,r,s:r*1.5,n:k,dir:sx,born:performance.now(),state:'in',cracks:[],pulse:performance.now()};
+  const t=bonusPlan[k-1], r=Math.max(.085,pose.torso*.42), rx=r/pose.asp;
+  const x=Math.min(1-rx-.02,Math.max(rx+.02,pose.hip.x+t.side*t.x*pose.torso/pose.asp));
+  const y=Math.min(.95-r,Math.max(r+.04,pose.hip.y+t.h*pose.torso));
+  fx.board={x,y,r,s:r*1.5,n:k,dir:t.side,born:performance.now(),state:'in',cracks:[],pulse:performance.now()};
   fx.rings.push({x,y,t0:performance.now(),max:r*2.2,col:'#fff'});bonusHit=false;
 }
 function checkTarget(lm,asp){
@@ -438,6 +445,8 @@ function readPose(lm,asp){
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
   const dL=(aR.y-aL.y)/torso, lL=dL, lR=-dL; // how far one foot is above the other
   if(det.state==='idle'){
+    const A3=(a,b,c)=>{const u={x:a.x-b.x,y:a.y-b.y},w={x:c.x-b.x,y:c.y-b.y};return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/((Math.hypot(u.x,u.y)*Math.hypot(w.x,w.y))||1))))*180/Math.PI};
+    det.straight=(Math.min(A3(P(23),P(25),aL),A3(P(24),P(26),aR))>166)?(det.straight||0)+1:0; // both legs locked straight
     det.idle++;if(fx.trail.length)fx.trail.shift();
     if(Math.max(lL,lR)>.22){det.state='up';det.leg=lR>lL?'R':'L';det.idle=0;det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now()};det.onPhase('chamber')}
     return;
@@ -540,7 +549,7 @@ async function untilStance(id){let t=0;while(det.state!=='idle'||det.idle<3){awa
 const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
 try{pools.name=+localStorage.getItem('kaiNameLine')}catch(e){}
 const NAME_LINES=[n=>`${n}! Now that's a ninja name.`,n=>`${n}! I like it. Sounds fast.`,n=>`Whoa, ${n}. That name has power.`,n=>`${n}! I've been waiting for you.`,n=>`${n}. Strong name for a strong kicker.`,n=>`Hey ${n}! Good to meet you.`];
-const WARM=[n=>`There you are, ${n}! Warm up and shake it out. Tap I'm ready when you want to start.`,n=>`I see you, ${n}! Loosen up those legs. Tap I'm ready when you're set.`,n=>`Looking good, ${n}! Shake it out. Tap I'm ready and we'll go.`];
+const WARM=[n=>`There you are! Warm up and shake it out. Tap I'm ready when you want to start.`,n=>`I see you! Loosen up those legs. Tap I'm ready when you're set.`,n=>`Looking good! Shake it out. Tap I'm ready and we'll go.`];
 const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost you! Come back to the middle of the screen."],
   both:["You're too close. Step back so I can see all of you.","Too close! Back up until I can see your head and your feet."],
   head:["Back up so I can see your head.","I can't see your head. Take a step back."],
@@ -548,6 +557,10 @@ const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost
   back:["Keep facing that way, but switch sides so I can see both of your hands.","Stay facing that way. Just switch your feet, so I can see both hands."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const REDO=["Come on, let's not count that one. Kick higher!","Hey, you've got more than that. That one doesn't count.","Not counting that one. Get that knee up!"];
+const KNEES=["Bend your knees.","Knees bent! Get back in your stance.","Soft knees. Sink into your stance.","Don't lock those legs. Bend your knees."];
+const STANCE=["Check your foundation: knees bent, back heel a little off the ground.","Good stance first: knees bent, hands up, back heel light.","Start from a strong stance. Bend your knees and float that back heel."];
+const STANCE_MID=["Remember your foundation: knees bent, back heel light.","Check your stance. Knees bent, back heel a little off the ground.","A strong stance makes a strong kick. Stay low."];
+const BALL=["Remember, your weapon is the ball of your foot.","Hit with the ball of your foot, not your toes.","Toes back! Strike with the ball of your foot.","The ball of your foot is your weapon. Use it."];
 const INPLACE=["That's it! I can see you, head to feet.","Perfect spot! I can see all of you.","Right there! Head to feet, I've got you."];
 const FIRST=["Okay, let's see your best front kick.","Here we go. Show me your best front kick.","Let's go. Best front kick."];
 const SHORT_OK=['Great kick.','Yes! That\'s it.','Nice kick.','Good job.','Sharp!','That\'s the way.','Now that\'s a kick.','Strong!','Just like that.','Clean!'], BOOM=['YES!','BOOM!','SMASH!','NICE!'];
@@ -597,11 +610,13 @@ async function enterTrain(m){
     phase='train';
     let total=0;
     for(let side=1;side<=2;side++){
-    const recent=[];let streak=0,lead=side===1?`${pick('in',INPLACE)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('first',FIRST)} Ready…`;
-    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0;clearReplay();
+    const recent=[];let streak=0,lead=side===1?`${pick('in',INPLACE)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
+    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0,lastKnee=-9;clearReplay();
+    const extra=side===1?{stance:5,ball:[2,4,7,8][Math.floor(Math.random()*4)]}:{stance:-1,ball:Math.random()<.5?[4,5,7][Math.floor(Math.random()*3)]:-1};
     for(let n=1;n<=SET;n++){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
+      if(m!=='demo'&&det.straight>5&&n-lastKnee>=3){lastKnee=n;await say(pick('knees',KNEES));alive(id);await sleep(300)}
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
       let kp=nextKick();
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
@@ -624,6 +639,7 @@ async function enterTrain(m){
         if(f){const [good,fix,tail]=NOTE[f];fb=`${main?pick('try',TRY):'Good job.'} ${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}`}
         else fb=pick('cnote',CLEAN_NOTE);
       }else fb=main?`${pick('try',TRY)} ${pick('fx'+main,FIX[main])}${r.fault&&r.hands?pick('andh',AND_HANDS):''}`:pick('ok',SHORT_OK);
+      if(n<SET&&n%NOTE_EVERY!==0){if(n===extra.stance)fb+=' '+pick('smid',STANCE_MID);else if(n===extra.ball)fb+=' '+pick('ball',BALL)}
       if(n===SET){
         const close=(!recent[SET-1]&&!recent[SET-2])?pick('sok',SIDE_OK):pick('srest',SIDE_REST);
         await say(`${fb} ${close}`);alive(id);
@@ -655,7 +671,7 @@ async function bonus(id,m){
   while(m!=='demo'&&ok<6&&t<30000){await sleep(100);alive(id);t+=100;const good=det.inView&&det.front;ok=good?ok+1:0;
     if(!good&&t-last>5500){last=t;await say(!det.present?"Come back where I can see you.":!det.inView?"Step back so I can see your head and your feet.":"Turn and face me.");alive(id)}}
   await say("Target practice! Kick each target before it disappears. Go!");alive(id);
-  let hits=0;
+  let hits=0;planTargets();
   for(let k=1;k<=NT;k++){
     spawnTarget(k);sfx.ready();let w=0,out=0,hit=false;
     while(w<5500){await sleep(60);alive(id);w+=60;
