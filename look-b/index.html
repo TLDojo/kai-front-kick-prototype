@@ -426,6 +426,23 @@ function drawWire(ctx,w,h,lm,kickLeg){
   for(const i of [0,11,12,13,14,15,16,23,24,25,26,27,28]){const p=lm[i];if((p.visibility??1)<.4)continue;
     ctx.beginPath();ctx.arc(p.x*w,p.y*h,Math.max(4,h*.011),0,7);ctx.fillStyle='#D40000';ctx.fill();ctx.lineWidth=Math.max(1.5,h*.004);ctx.strokeStyle='#fff';ctx.stroke()}
 }
+function drawExample(ctx,w,h,now){ // "stand sideways like this": a picture to copy, shown only while getting in position
+  ctx.save();if(mode!=='demo'){ctx.translate(w,0);ctx.scale(-1,1)}
+  const bx=.025*w,by=.05*h,bw=.25*w,bh=.5*h;
+  ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillRect(bx,by,bw,bh);ctx.lineWidth=Math.max(3,h*.006);ctx.strokeStyle='#fff';ctx.strokeRect(bx,by,bw,bh);
+  ctx.fillStyle='#fff';ctx.font=`900 ${h*.036}px Figtree,Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  ctx.fillText('STAND SIDEWAYS',bx+bw/2,by+h*.055);ctx.fillText('LIKE THIS',bx+bw/2,by+h*.098);
+  const t=(now%3200)/3200,u=t<.45?null:(t-.45)/.55,[a,b]=u==null?[-.3,0]:legPose(u,null);
+  const S=bh*.84,ox=bx+bw*.3,oy=by+bh*.95,X=x=>ox+x*S,Y=y=>oy-y*S,HH=.385,TH=.2,TO=.24;
+  const knee=[TH*Math.sin(a),HH-TH*Math.cos(a)],ank=[knee[0]+TH*Math.sin(a-b),knee[1]-TH*Math.cos(a-b)],lean=u==null?0:-.05*Math.sin(Math.PI*u);
+  const L=(p,q)=>{ctx.beginPath();ctx.moveTo(X(p[0]),Y(p[1]));ctx.lineTo(X(q[0]),Y(q[1]));ctx.stroke()};
+  ctx.fillStyle='#D40000';ctx.fillRect(bx+4,Y(0)+S*.012,bw-8,S*.02);
+  ctx.strokeStyle='#fff';ctx.lineCap='round';ctx.lineWidth=S*.06;
+  L([0,HH],[.07,HH/2]);L([.07,HH/2],[.07,0]);L([.07,0],[.13,0]);L([0,HH],knee);L(knee,ank);L([0,HH],[lean,HH+TO]);L([lean,HH+TO],[lean+.07,HH+TO-.12]);L([lean+.07,HH+TO-.12],[lean+.11,HH+TO-.03]);
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X(lean+.02),Y(HH+TO+.1),S*.065,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(X(.47),Y(HH+.15),S*.075,0,7);ctx.fill();ctx.fillStyle='#D40000';ctx.beginPath();ctx.arc(X(.47),Y(HH+.15),S*.045,0,7);ctx.fill();
+  ctx.restore();
+}
 const fx={board:null,shards:[],rings:[],trail:[]};
 let pose=null; // last seen hip, torso, facing
 function spawnBoard(n){
@@ -507,7 +524,7 @@ function readPose(lm,asp){
   const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const sh=mid(P(11),P(12)), hp=mid(P(23),P(24)), torso=D(sh,hp); if(torso<.03)return;
   const aL=P(27),aR=P(28),nose=P(0);
-  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.14*torso;det.front=(lm[11].x-lm[12].x)*asp>.5*torso;
+  det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.14*torso;det.front=(lm[11].x-lm[12].x)*asp>.68*torso;
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
   // hands as signals: both high = ready, one high = stop
   const wL=P(15),wR=P(16),hi=p=>p.v>.4&&p.y<nose.y-.25*torso,nowT=performance.now();
@@ -599,6 +616,7 @@ function loop(now){
     if(live)drawWire(ctx,cv.width,cv.height,live,det.state==='up'?det.leg:null);
   }
   drawFx(ctx,cv.width,cv.height,now);
+  if(phase==='position')drawExample(ctx,cv.width,cv.height,now);
 }
 requestAnimationFrame(loop);
 
@@ -627,12 +645,13 @@ async function untilStance(id){let t=0;while(det.state!=='idle'||det.idle<3){awa
 const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
 try{pools.name=+localStorage.getItem('kaiNameLine')}catch(e){}
 const NAME_LINES=[n=>`${n}! Now that's a ninja name.`,n=>`${n}! I like it. Sounds fast.`,n=>`Whoa, ${n}. That name has power.`,n=>`${n}! I've been waiting for you.`,n=>`${n}. Strong name for a strong kicker.`,n=>`Hey ${n}! Good to meet you.`];
-const WARM=["There you are! Warm up and shake it out. Then step back until I can see the top of your head and both feet.","I see you! Loosen up those legs, then step back so I can see your head and your feet.","Looking good! Shake it out, then back up until I can see all of you, head to feet."];
+const WARM=["There you are! Step back until I can see your head and your feet. Then turn sideways, like the picture. Look to your left or your right, and pick your best side.","I see you! Back up so I can see all of you. Then turn to the side, like the picture. You kick across the screen, not at me.","Looking good! Step back, head to feet. Then stand sideways like the picture, facing left or right. Your choice."];
 const HANDS_READY=["Raise both hands high when you're ready. And if you ever want to stop, hold one hand up high.","When you're ready, put both hands high in the sky. To stop, hold up one hand.","Both hands way up when you're ready to go. One hand up high means stop."];
 const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost you! Come back to the middle of the screen."],
   both:["You're too close. Step back so I can see all of you.","Too close! Back up until I can see your head and your feet."],
   head:["Back up so I can see your head.","I can't see your head. Take a step back."],
   feet:["I can't see your feet. Step back a little.","Back up so I can see your feet."],
+  front:["Turn sideways, like the picture. Look to your left or your right.","Don't face me. Turn to the side, so you kick across the screen.","Turn your whole body sideways. Pick your best side, left or right."],
   back:["Keep facing that way, but switch sides so I can see both of your hands.","Stay facing that way. Just switch your feet, so I can see both hands."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const NOCOUNT={
@@ -669,8 +688,8 @@ const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'ba
 let session={kicks:0,broken:0,last:null}, readyGo=()=>{}, skipGo=()=>{}, used={best:false,worst:false,moti:false};
 async function waitInView(id,m){ // never count or call a kick while the whole body is not on screen
   if(m==='demo')return;let ok=0,last=0,t=0;
-  while(ok<5){await sleep(80);alive(id);t+=80;ok=det.inView?ok+1:0;
-    if(!det.inView&&t-last>4000){last=t;const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':'feet';await say(pick('h'+cur,HELP[cur]));alive(id)}}
+  while(ok<5){await sleep(80);alive(id);t+=80;const good=det.inView&&!det.front;ok=good?ok+1:0;
+    if(!good&&t-last>4000){last=t;const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':'front';await say(pick('h'+cur,HELP[cur]));alive(id)}}
 }
 setInterval(()=>{ // one hand held high = stop
   if((phase==='train'||phase==='bonus')&&mode==='live'&&det.present&&det.state==='idle'&&det.oneSince&&performance.now()-det.oneSince>1500){det.oneSince=0;finish()}
@@ -693,7 +712,7 @@ async function enterTrain(m){
       $('stamp').textContent=loading?'GETTING MY EYES READY…':`HEAD ${det.head?'✓':'…'}   FEET ${det.feet?'✓':'…'}`;
       if(m!=='demo'&&lmFail){stamp('');$('frame').classList.remove('scanning');await say('I can see you, but my tracking did not load. Check the internet, then reload this page.');return}
       if(loading)continue;
-      const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.back?'back':det.off?'side':null;
+      const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.front?'front':det.back?'back':det.off?'side':null;
       ok=cur?0:ok+1;
       if(cur!==issue){issue=cur;since=now}
       if(cur&&now-since>1200&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>2500:now-lastAt>6500)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}
@@ -754,9 +773,9 @@ async function enterTrain(m){
           const d0=pose?pose.dir:1;if(m==='demo')demo.flip=true;det.frontLeg=null;let t=0,okc=0;
           while(t<9000&&okc<6){await sleep(100);alive(id);t+=100;okc=(pose&&pose.dir!==d0&&det.inView&&det.state==='idle')?okc+1:0}
           let bk=0,told=0;t=0;
-          while(m!=='demo'&&t<16000){await sleep(100);alive(id);t+=100;bk=det.back?bk+1:0;
-            if(bk>8&&told<2){told++;bk=0;await say(pick('hback',HELP.back));alive(id)}
-            if(!det.back&&t>1200)break}
+          while(m!=='demo'&&t<16000){await sleep(100);alive(id);t+=100;bk=(det.back||det.front)?bk+1:0;
+            if(bk>8&&told<3){told++;bk=0;await say(det.front?pick('hfront',HELP.front):pick('hback',HELP.back));alive(id)}
+            if(!det.back&&!det.front&&t>1200)break}
           $('num').textContent='0';$('num').className='idle';
         }
       }
