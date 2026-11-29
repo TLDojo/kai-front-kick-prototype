@@ -100,10 +100,14 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
 .view::after{content:"";position:absolute;inset:0;pointer-events:none}
 .frame.hit .view::after{animation:glow .7s ease-out}
 @keyframes glow{0%{box-shadow:inset 0 0 110px 30px rgba(255,40,40,.85)}100%{box-shadow:inset 0 0 0 0 rgba(212,0,0,0)}}
+#exBox{position:absolute;left:18px;top:18px;width:350px;box-sizing:border-box;background:rgba(0,0,0,.86);border:3px solid var(--white);padding:8px;z-index:3}
+#exBox b{display:block;text-align:center;font-size:21px;font-weight:900;letter-spacing:.04em;line-height:1.12;margin-bottom:6px;color:var(--white)}
+#exBox .crop{position:relative;width:328px;height:211px;overflow:hidden;background:#222}
+#exVid{position:absolute;width:474px;height:267px;left:-137px;top:-35px;max-width:none;object-fit:fill}
 .scan{position:absolute;left:0;right:0;height:90px;top:-90px;background:linear-gradient(transparent,rgba(255,42,42,.5));border-bottom:3px solid var(--white);pointer-events:none;opacity:0}
 .frame.scanning .scan{opacity:1;animation:scan 1.5s linear infinite}
 @keyframes scan{to{top:100%}}
-.stamp{position:absolute;left:50%;top:26px;translate:-50% 0;font-weight:900;font-style:italic;font-size:44px;letter-spacing:.04em;padding:6px 26px;background:var(--black);color:var(--white);border:4px solid var(--white);transform:skewX(-10deg);white-space:nowrap;opacity:0;pointer-events:none}
+.stamp{position:absolute;left:66%;top:26px;translate:-50% 0;font-weight:900;font-style:italic;font-size:44px;letter-spacing:.04em;padding:6px 26px;background:var(--black);color:var(--white);border:4px solid var(--white);transform:skewX(-10deg);white-space:nowrap;opacity:0;pointer-events:none}
 .stamp.find{opacity:1;animation:blink .8s ease-in-out infinite}
 .stamp.show{opacity:1;background:var(--red)}
 .stamp.lock{opacity:1;background:var(--red);animation:slam .4s cubic-bezier(.2,1.5,.3,1) both,fadeOut .5s ease-in 1.4s forwards}
@@ -251,9 +255,8 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
 
 <div id="refresher" hidden>
   <div class="ref-box">
-    <canvas id="refCanvas" width="960" height="540"></canvas>
-    <div class="phases" style="position:static;width:100%"><div class="ph" data-r="chamber">Chamber</div><div class="ph" data-r="extension">Extension</div><div class="ph" data-r="recoil">Recoil</div><div class="ph" data-r="reset">Reset</div></div>
-    <p class="ref-note">Stand-in for the front kick demo video. The real video plays here once, with its own sound, and Kai stays quiet until it ends.</p>
+    <video id="refVideo" src="front-kick-step-by-step.mp4" playsinline preload="auto" style="width:100%;aspect-ratio:16/9;background:#161616;border-radius:14px;display:block"></video>
+    <button class="link" id="refSkip" style="align-self:flex-end">Skip</button>
   </div>
 </div>
 
@@ -264,7 +267,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--white);outline-
   <span class="who"><small>NINJA</small><span id="who"></span></span>
   <div id="shake">
     <div class="frame" id="frame">
-      <div class="view"><video id="vid" class="mirror" playsinline muted></video><canvas id="cv" width="1280" height="720"></canvas><div class="scan"></div><div class="stamp" id="stamp"></div></div>
+      <div class="view"><video id="vid" class="mirror" playsinline muted></video><canvas id="cv" width="1280" height="720"></canvas><div id="exBox" hidden><b>STAND SIDEWAYS<br>LIKE THIS</b><div class="crop"><video id="exVid" src="front-kick-step-by-step.mp4" muted playsinline preload="auto"></video></div></div><div class="scan"></div><div class="stamp" id="stamp"></div></div>
       <div class="seg top" data-p="chamber"></div><div class="seg right" data-p="extension"></div>
       <div class="seg bottom" data-p="recoil"></div><div class="seg left" data-p="reset"></div>
     </div>
@@ -593,8 +596,15 @@ async function loadTracker(){
 }
 function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null}
 let lastVT=-1,live=null,kickWait=null;
+const EX_FROM=22.25,EX_TO=25.2; // the "full speed" part of the video: Kai side-on, one whole kick
+function exampleBox(){
+  const box=$('exBox'),v=$('exVid'),on=phase==='position'&&!$('train').hidden;
+  if(on&&box.hidden){box.hidden=false;try{v.currentTime=EX_FROM;v.play().catch(()=>{})}catch(e){}}
+  else if(!on&&!box.hidden){box.hidden=true;v.pause()}
+  if(on&&(v.currentTime>=EX_TO||v.currentTime<EX_FROM-.3||v.ended)){try{v.currentTime=EX_FROM;v.play().catch(()=>{})}catch(e){}}
+}
 function loop(now){
-  requestAnimationFrame(loop);drawAmb();
+  requestAnimationFrame(loop);drawAmb();exampleBox();
   if($('train').hidden)return;
   const cv=$('cv'),ctx=cv.getContext('2d');
   if(replaying){
@@ -616,7 +626,6 @@ function loop(now){
     if(live)drawWire(ctx,cv.width,cv.height,live,det.state==='up'?det.leg:null);
   }
   drawFx(ctx,cv.width,cv.height,now);
-  if(phase==='position')drawExample(ctx,cv.width,cv.height,now);
 }
 requestAnimationFrame(loop);
 
@@ -845,16 +854,10 @@ async function gotName(){
 }
 async function askCamera(){++run;kaiOut();$('stepChoice').hidden=true;$('camBtn').classList.add('pulse');await say("Tap Turn Camera On. It's the red button on the left. Then tap Allow, so your computer lets me see you.")}
 async function refresher(){
-  const id=++run;hush();$('stepChoice').hidden=true;$('refresher').hidden=false;
-  const cv=$('refCanvas'),ctx=cv.getContext('2d'),t0=performance.now(),DUR=5200;
-  demo.scale=demo.target=1;demo.kick={t0:t0+600,dur:DUR-1200,variant:null};
-  const marks=[['chamber',.05],['extension',.36],['recoil',.56],['reset',.8]];
-  await new Promise(res=>{(function f(now){
-    const lm=figure(now);drawBody(ctx,cv.width,cv.height,lm);
-    const u=(now-t0-600)/(DUR-1200);let cur=-1;marks.forEach((m,i)=>{if(u>=m[1])cur=i});
-    document.querySelectorAll('[data-r]').forEach((e,i)=>e.classList.toggle('on',i===cur&&u<1.05));
-    if(now-t0<DUR+500)requestAnimationFrame(f);else res()})(t0)});
-  $('refresher').hidden=true;demo.kick=null;
+  const id=++run;hush();kaiOut();$('stepChoice').hidden=true;$('refresher').hidden=false;
+  const v=$('refVideo');try{v.currentTime=0}catch(e){}
+  await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};v.onended=fin;v.onerror=fin;$('refSkip').onclick=fin;v.play().catch(fin);setTimeout(fin,45000)});
+  v.pause();$('refresher').hidden=true;
   if(id===run)askCamera();
 }
 $('fsBtn').onclick=()=>{const d=document,e=d.documentElement;try{(d.fullscreenElement?d.exitFullscreen():e.requestFullscreen()).catch(()=>{$('fsBtn').textContent='Open in a new tab for full screen'})}catch(x){$('fsBtn').textContent='Open in a new tab for full screen'}};
