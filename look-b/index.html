@@ -558,7 +558,7 @@ function drawFx(ctx,w,h,now){
 }
 
 /* ---------- Kick reader (rough, for this look prototype only) ---------- */
-const det={state:'idle',idle:0,head:false,feet:false,leg:null,st:null,inView:false,onPhase:()=>{},onKick:()=>{}};
+const det={state:'idle',idle:0,nso:0,noseOff:0,head:false,feet:false,leg:null,st:null,inView:false,onPhase:()=>{},onKick:()=>{}};
 function readPose(lm,asp){
   const P=i=>({x:lm[i].x*asp,y:lm[i].y,v:lm[i].visibility??1}), mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
   const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -567,6 +567,7 @@ function readPose(lm,asp){
   det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;det.present=true;det.far=det.inView&&(Math.max(aL.y,aR.y)-nose.y)<.55;det.off=hp.x/asp<.2||hp.x/asp>.8;det.back=(lm[12].x-lm[11].x)*asp>.3*torso;{const sw=(lm[11].x-lm[12].x)*asp/torso,nose_off=Math.abs(lm[0].x-(lm[7].x+lm[8].x)/2)*asp/torso,len=Math.abs(lm[27].x-lm[28].x)*asp/torso;
     const toe=Math.max(Math.abs(lm[31].x-lm[27].x),Math.abs(lm[32].x-lm[28].x))*asp/torso;
     det.len=len;det.front=sw>.42&&nose_off<.05&&len<.65;      // squarely facing the camera
+    det.noseOff=nose_off;det.nso=(nose.x-sh.x)/torso;          // which way the face points: plus or minus when side-on, near 0 when facing the camera
     det.stance=len>=.75&&toe>=.12;                             // feet set front to back, front toes pointing across the screen
     det.sideOn=len>=.5;}
   pose={hip:{x:hp.x/asp,y:hp.y},torso,asp,dir:nose.x>=sh.x?1:-1};
@@ -814,7 +815,7 @@ async function enterTrain(m){
     phase='train';det.spots=null;used={best:false,worst:false,moti:false};
     let total=0;
     for(let side=1;side<=2;side++){
-    const recent=[];let streak=0,lead=side===1?`${pick('inpos',INPOS)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
+    const recent=[];let sideDir=0,streak=0,lead=side===1?`${pick('inpos',INPOS)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
     pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0,lastKnee=-9,slump=0,notCounted=0,prevBad=null,lastHands=-9;const fast=[];clearReplay();
     const extra=side===1?{stance:5,ball:[2,4,7,8][Math.floor(Math.random()*4)]}:{stance:-1,ball:Math.random()<.5?[4,5,7][Math.floor(Math.random()*3)]:-1};
     for(let n=1;n<=SET;n++){
@@ -822,6 +823,7 @@ async function enterTrain(m){
       await untilStance(id);await sleep(PACE);alive(id);
       await waitInView(id,m);
       if(m!=='demo'&&det.straight>5&&lastKnee<0){lastKnee=n;await say(pick('knees',KNEES));alive(id);await sleep(300)}
+      if(Math.abs(det.nso)>.06)sideDir+=Math.sign(det.nso); // which way the child faces on this side
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
       let kp=nextKick();
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
@@ -864,8 +866,10 @@ async function enterTrain(m){
         if(best){let wl=pick('watch',WATCH);if(!used.best&&name!=='ninja'&&!recent[SET-1]){used.best=true;wl=`Watch this one, ${name}.`}await say(wl);alive(id);await replay(id)}
         if(side===1){
           await say("Now turn all the way around and face the other way. This is different from class. With me, you turn around.");alive(id);
-          const d0=pose?pose.dir:1;if(m==='demo')demo.flip=true;det.spots=null;let t=0,okc=0;
-          while(t<9000&&okc<6){await sleep(100);alive(id);t+=100;okc=(pose&&pose.dir!==d0&&det.inView&&det.state==='idle')?okc+1:0}
+          // the way the child faced during this side's kicks, not the way they face now (they often turn while Kai is still talking)
+          const d0=sideDir>0?1:sideDir<0?-1:(pose?pose.dir:1);if(m==='demo')demo.flip=true;det.spots=null;let t=0,okc=0;
+          while(t<9000&&okc<5){await sleep(100);alive(id);t+=100;okc=(det.inView&&det.state==='idle'&&Math.sign(det.nso)===-d0&&Math.abs(det.nso)>.06)?okc+1:0}
+          tlog.events.push({t:Math.round(performance.now()),note:okc>=5?`turn seen after ${t} ms`:'turn not seen; went on after the time limit',flags:flags()});
           let bk=0,told=0;t=0;
           while(m!=='demo'&&t<16000){await sleep(100);alive(id);t+=100;bk=(det.back||det.front)?bk+1:0;
             if(bk>8&&told<3){told++;bk=0;await say(det.front?pick('hfront',HELP.front):pick('hback',HELP.back));alive(id)}
@@ -957,6 +961,7 @@ $('camBtn').onclick=async()=>{
 };
 $('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterTrain('demo')};
 if(location.hash==='#test')$('demoBtn').hidden=false; // builder's test only, never shown to a child
+if(location.hash==='#test')window.__kai={readPose,det,tlog,get phase(){return phase}}; // builder's test only: lets a test feed recorded body points through the kick reader
 $('readyBtn').onclick=()=>readyGo();$('skipBtn').onclick=()=>skipGo();
 addEventListener('keydown',e=>{if(e.code==='Space'&&phase==='warmup'&&!$('readyBtn').hidden){e.preventDefault();readyGo()}});
 $('doneBtn').onclick=finish;$('saveBtn').onclick=saveTestData;
