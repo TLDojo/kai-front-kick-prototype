@@ -760,6 +760,11 @@ const NOTE={knee:['Your extension is strong','you need to lift that knee higher'
   hands:['Your extension is great','you need to keep your hands up',' with the hands up'],
   swing:['I like your effort','you need to chamber first, knee up before the kick',' with a real chamber'],leg:['I like your effort','this kick comes from your back leg, straight ahead',' with the back leg']};
 const SIDE_OK=["Great job! This side looks great.","That side is sharp.","Nice work. That side looks strong."], SIDE_REST=["Great effort! Let's rest that leg.","Good work. Let's give that leg a rest.","Strong effort. Time to rest that leg."];
+const TURN_GAME=["Turn-around game! This is different from class. With me, you turn all the way around and face the other way. When I say GO, not before, turn fast: hands up, knees bent, perfect stance. Ready…",
+  "Quick-turn challenge! With me, you turn all the way around, not like class. Wait for GO, then turn fast to face the other way, hands up, knees bent, perfect stance. Ready…",
+  "Let's see how fast you can turn. With me, you turn all the way around and face the other way. This is different from class. Not before I say GO! Hands up, knees bent, perfect stance. Ready…"];
+const TURN_EARLY=["Ha! You moved before GO. Sneaky ninja! Next time, wait for it.","Whoa, too early! I didn't say GO yet. Next time, wait for it.","Gotcha! You moved before GO. Wait for it next time."];
+const TURN_FAST=["Lightning fast!","Whoa, that was quick!","Fast turn! Nice."];
 const WATCH=["Watch this one.","Check out your best kick.","Look at this one.","watch this."];
 const CHEER=['Yes!','Got it!','Smash!','Nice one!','Boom!','Too easy!'], MISS=["Too slow! Next one.","Missed it. Here comes another.","Quick! Get the next one."];
 const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'back leg',speed:'control'};
@@ -878,11 +883,20 @@ async function enterTrain(m){
         await say(`${fb} ${close}`);alive(id);
         if(best){let wl=pick('watch',WATCH);if(!used.best&&name!=='ninja'&&!recent[SET-1]){used.best=true;wl=`Watch this one, ${name}.`}await say(wl);alive(id);await replay(id)}
         if(side===1){
-          await say("Now turn all the way around and face the other way. This is different from class. With me, you turn around.");alive(id);
-          // the way the child faced during this side's kicks, not the way they face now (they often turn while Kai is still talking)
-          const d0=sideDir>0?1:sideDir<0?-1:(pose?pose.dir:1);if(m==='demo')demo.flip=true;det.spots=null;let t=0,okc=0;
-          while(t<9000&&okc<5){await sleep(100);alive(id);t+=100;okc=(det.inView&&det.state==='idle'&&Math.sign(det.nso)===-d0&&Math.abs(det.nso)>.06)?okc+1:0}
-          tlog.events.push({t:Math.round(performance.now()),note:okc>=5?`turn seen after ${t} ms`:'turn not seen; went on after the time limit',flags:flags()});
+          // The turn is a game, as in class (owner, 2026-11-30): wait for GO, not before, then turn fast into a perfect stance.
+          // Kai still says "turn", never "switch" (Part C: "switch sides" means something else in class).
+          const d0=sideDir>0?1:sideDir<0?-1:(pose?pose.dir:1);det.spots=null;
+          const turned=()=>det.inView&&det.state==='idle'&&Math.sign(det.nso)===-d0&&Math.abs(det.nso)>.06;
+          let early=0;const watch=setInterval(()=>{early=turned()?early+1:Math.max(0,early-1)},100); // turning before GO
+          try{await say(pick('tgame',TURN_GAME));alive(id);await sleep(R(500,1200));alive(id)}finally{clearInterval(watch)}
+          let t=0,okc=0;
+          if(early>=5){await say(pick('early',TURN_EARLY));alive(id);okc=5}
+          else{
+            setNum('GO',false);shout('GO!');sfx.ready();if(m==='demo')demo.flip=true;
+            await say('GO!',{rate:.92,pitch:1.7});alive(id);const g0=performance.now();
+            while(t<9000&&okc<5){await sleep(100);alive(id);t+=100;okc=turned()?okc+1:0}
+            if(okc>=5&&performance.now()-g0<2600){await say(pick('tfast',TURN_FAST));alive(id)}}
+          tlog.events.push({t:Math.round(performance.now()),note:early>=5?'turned before GO':okc>=5?`turn seen ${t} ms after GO`:'turn not seen; went on after the time limit',flags:flags()});
           let bk=0,told=0;t=0;
           while(m!=='demo'&&t<16000){await sleep(100);alive(id);t+=100;bk=(det.back||det.front)?bk+1:0;
             if(bk>8&&told<3){told++;bk=0;await say(det.front?pick('hfront',HELP.front):pick('hback',HELP.back));alive(id)}
