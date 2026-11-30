@@ -890,9 +890,11 @@ async function bonus(id,m){
   const NT=6;phase='bonus';setTurn(false);$('sideLab').textContent='TARGET PRACTICE';pips(NT);setStreak(0);
   $('num').textContent='0';$('num').className='idle';$('numLabel').textContent='TARGETS';
   await say("Bonus round! Turn and face me, best side forward. Stay back from the laptop, so I can still see your head and your feet.");alive(id);
-  let ok=0,t=0,last=0;
-  while(m!=='demo'&&ok<6&&t<30000){await sleep(100);alive(id);t+=100;const good=det.inView&&det.front;ok=good?ok+1:0;
+  // facing me is read from the face (nose between the ears, not pointing left or right), never from the feet: in a stance facing me the feet are apart
+  let ok=0,t=0,last=0,seen=0;
+  while(m!=='demo'&&ok<5&&seen<8000){await sleep(100);alive(id);t+=100;if(det.inView)seen+=100;const good=det.inView&&det.noseOff<.045&&Math.abs(det.nso)<.07;ok=good?ok+1:0;
     if(!good&&t-last>5500){last=t;await say(!det.present?"Come back where I can see you.":!det.inView?"Step back so I can see your head and your feet.":"Turn and face me.");alive(id)}}
+  if(m!=='demo')tlog.events.push({t:Math.round(performance.now()),note:ok>=5?`facing me seen after ${t} ms`:'facing me not seen; went on after the time limit',flags:flags()});
   await say("Target practice! Kick each target before it disappears. Go!");alive(id);
   let hits=0;planTargets();
   for(let k=1;k<=NT;k++){
