@@ -345,27 +345,13 @@ function drawBody(ctx,w,h,lm){
   ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(lm[0].x*w,lm[0].y*h,h*.06*demo.scale,0,7);ctx.fill();
   ctx.font=`900 ${h*.034}px sans-serif`;ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('BUILDER TEST: sample movement, not a real child',h*.05,h*.075);
 }
-// Boxing gloves over the child's fists, just for fun (owner, 2026-11-30). The owner's own art. The left glove goes on the
-// child's left hand (tracker point 15), so in the mirror picture it sits on the left of the screen with the thumb toward the body.
-const GLOVE={L:new Image(),R:new Image()};GLOVE.L.src='__GLOVE_L__';GLOVE.R.src='__GLOVE_R__';const gAng={L:0,R:0};
-function drawGloves(ctx,w,h,lm){
-  const mir=mode!=='demo',T=(det.T||.2)*h;
-  for(const [side,wi,ei,ii] of [['L',15,13,19],['R',16,14,20]]){
-    const W=lm[wi],E=lm[ei],I=lm[ii],img=GLOVE[side];if((W.visibility??1)<.35||!img.complete||!img.naturalWidth)continue;
-    const iv=(I.visibility??1)>.35,fx=(iv?(W.x+I.x)/2:W.x)*w,fy=(iv?(W.y+I.y)/2:W.y)*h;
-    let dx=(W.x-E.x)*w,dy=(W.y-E.y)*h;if(mir)dx=-dx;                      // forearm direction as seen on screen
-    const len=Math.hypot(dx,dy),target=len>.25*T&&(E.visibility??1)>.3?Math.atan2(dx,-dy):0; // short forearm (jab toward the camera): stand the glove up
-    let d=target-gAng[side];d=Math.atan2(Math.sin(d),Math.cos(d));gAng[side]+=d*.5;
-    const Hh=T*.8,Ww=Hh*.75;
-    ctx.save();ctx.translate(fx,fy);if(mir)ctx.scale(-1,1);ctx.rotate(gAng[side]);
-    ctx.drawImage(img,-Ww/2,-Hh*.42,Ww,Hh);ctx.restore()}
-}
 function drawWire(ctx,w,h,lm){
   ctx.lineCap='round';ctx.lineWidth=Math.max(2,h*.006);
   for(const [i,j] of LINKS){const A=lm[i],B=lm[j];if((A.visibility??1)<.4||(B.visibility??1)<.4)continue;
     ctx.strokeStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.moveTo(A.x*w,A.y*h);ctx.lineTo(B.x*w,B.y*h);ctx.stroke()}
   for(const i of [0,11,12,13,14,23,24,25,26,27,28]){const p=lm[i];if((p.visibility??1)<.4)continue;
     ctx.beginPath();ctx.arc(p.x*w,p.y*h,Math.max(4,h*.009),0,7);ctx.fillStyle='#D40000';ctx.fill();ctx.lineWidth=Math.max(1.5,h*.004);ctx.strokeStyle='#fff';ctx.stroke()}
+  for(const hp of det.handPts||[]){ctx.beginPath();ctx.arc(hp.x*w,hp.y*h,Math.max(7,h*.018),0,7);ctx.fillStyle='#ff2a2a';ctx.fill();ctx.lineWidth=Math.max(2,h*.006);ctx.strokeStyle='#fff';ctx.stroke()}
 }
 
 /* ---------- Body reader: where the child is, and where the fists are ---------- */
@@ -541,7 +527,7 @@ function loop(now){
       try{const r=landmarker.detectForVideo(v,now);trackRate(now);const lm=r.landmarks&&r.landmarks[0];
         if(lm){live=lm;readPose(lm,cv.width/cv.height)}else{live=null;det.present=det.inView=det.head=det.feet=false;det.handPts=[]}}catch(e){}}
   }
-  if(live){drawWire(ctx,cv.width,cv.height,live);drawGloves(ctx,cv.width,cv.height,live)}
+  if(live)drawWire(ctx,cv.width,cv.height,live);
   tick(dt);
   drawTargets(ctx,cv.width,cv.height,now);
 }
