@@ -426,7 +426,9 @@ function figure(now){
   const hipH=.385+bounce, TH=.2, SH=.2, TO=.24;
   const hip={x:0,y:hipH}, knee={x:TH*Math.sin(a),y:hipH-TH*Math.cos(a)};
   const ank={x:knee.x+SH*Math.sin(a-b),y:knee.y-SH*Math.cos(a-b)};
-  const sAnk={x:.07,y:bounce}, sKnee={x:.07,y:hipH/2+bounce/2};
+  if(variant==='side'){knee.x*=.15;ank.x*=.15} // builder test: the foot comes up but doesn't go out in front
+  const sx=variant==='front'?-.3:.07; // builder test: the standing foot is the back one, so the front leg kicks
+  const sAnk={x:sx,y:bounce}, sKnee={x:sx,y:hipH/2+bounce/2};
   const lean=u==null?0:-.05*Math.sin(Math.PI*Math.min(1,u));
   const sho={x:lean,y:hipH+TO};
   let drop=0; if(variant==='hands'&&u!=null) drop=Math.sin(Math.PI*Math.min(1,u*1.15));
@@ -583,9 +585,14 @@ function readPose(lm,asp){
     det.straight=(Math.min(A3(P(23),P(25),aL),A3(P(24),P(26),aR))>166)?(det.straight||0)+1:0; // both legs locked straight
     det.idle++;if(fx.trail.length)fx.trail.shift();
     det.still=(det.px&&Math.abs(aL.x-det.px[0])+Math.abs(aR.x-det.px[1])<.03*torso)?(det.still||0)+1:0;det.px=[aL.x,aR.x]; // feet planted
-    if(det.still>8&&Math.abs(aL.x-aR.x)>.3*torso&&Math.max(lL,lR)<.1){const hi=Math.max(aL.x,aR.x),lo=Math.min(aL.x,aR.x);det.spots=pose.dir>0?{f:hi,r:lo}:{f:lo,r:hi}} // where the front foot and the rear foot stand (no labels)
+    det.hist=det.hist||[];det.hist.push({L:{x:aL.x,y:aL.y},R:{x:aR.x,y:aR.y}});if(det.hist.length>8)det.hist.shift(); // where the feet stood just before a lift
+    if(det.still>8&&Math.abs(aL.x-aR.x)>.3*torso){const hi=Math.max(aL.x,aR.x),lo=Math.min(aL.x,aR.x);det.spots=pose.dir>0?{f:hi,r:lo}:{f:lo,r:hi}} // where the front foot and the rear foot stand (no labels)
     if(Math.max(lL,lR)>.22){det.state='up';det.leg=lR>lL?'R':'L';det.idle=0;
-            det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now(),view:det.inView,dir:pose.dir,spots:det.spots,sx:0,sn:0,minAng:180,fwd:0,back:0,footH:-9,pL:{x:aL.x,y:aL.y},pR:{x:aR.x,y:aR.y},swaps:0};
+      // Which foot was in front just before the lift: the foot still on the floor is found by where it stood (no labels),
+      // the other one kicked. Front foot kicking = the wrong leg (this kick is the rear leg).
+      let rel=null;{const h=det.hist||[];if(h.length>=3){const o=h[0],sup=det.leg==='R'?aL:aR,sb=D(o.L,sup)<D(o.R,sup)?o.L:o.R,kb=sb===o.L?o.R:o.L,
+        d=Math.abs(det.nso)>.05?Math.sign(det.nso):pose.dir;if(Math.abs(kb.x-sb.x)>.3*torso)rel=(kb.x-sb.x)*d/torso}}det.hist=[];
+            det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now(),view:det.inView,dir:pose.dir,spots:det.spots,sx:0,sn:0,minAng:180,fwd:0,back:0,footH:-9,pL:{x:aL.x,y:aL.y},pR:{x:aR.x,y:aR.y},swaps:0,rel};
       det.onPhase('chamber')}
     return;
   }
@@ -611,7 +618,7 @@ function readPose(lm,asp){
   if(performance.now()-s.t0>3500){det.state='idle';det.onPhase('reset');return}
   if(s.down>=3){det.state='idle';det.onPhase('reset');
     if(s.ext||s.liftMax>.3||s.reachMax>.5)det.onKick({fault:s.knee<-.12?'knee':!s.recoil?'recoil':null,hands:s.hands>=3,knee:s.knee,t0:s.t0,dur:performance.now()-s.t0,
-      unseen:!s.view||!det.inView,backward:s.back>.5&&s.fwd<.3,wrongLeg:(()=>{if(!s.spots||!s.sn)return false;const xs=s.sx/s.sn,df=Math.abs(xs-s.spots.f),dr=Math.abs(xs-s.spots.r);return dr+.18*torso<df})(),swing:s.minAng>140,low:s.footH<MIN_FOOT})}
+      unseen:!s.view||!det.inView,backward:(s.back>.5&&s.fwd<.3)||s.fwd<.6,rel:s.rel,fwd:s.fwd,wrongLeg:(()=>{if(!s.spots||!s.sn)return s.rel!=null&&s.rel>.5;const xs=s.sx/s.sn,df=Math.abs(xs-s.spots.f),dr=Math.abs(xs-s.spots.r);return dr+.18*torso<df})(),swing:s.minAng>140,low:s.footH<MIN_FOOT})}
 }
 
 /* ---------- Frame + rail visuals ---------- */
@@ -731,8 +738,8 @@ const NOCOUNT={
   low:["Too low! Your foot has to reach your stomach. That one doesn't count.","Let's not count that one. Kick up to your stomach.","Higher! Get that foot up to your target. Again.","Come on, you've got more than that. Stomach height!"],
   swing:["No leg swings. Remember, it has four steps: chamber, extension, recoil, reset.","That was a swing, not a kick. Knee up first, then kick.","I need a chamber first. Knee up, kick out, pull back, foot down.","Don't swing it. One, chamber. Two, extension. Three, recoil. Four, reset."],
   leg:["Good try! This kick uses your back leg. Let's go again with the back leg.","That was your front leg. Kick with the back leg.","Back leg! The rear leg does the kicking."],
-  back:["Whoa, wrong way! A front kick goes straight ahead.","That one went behind you. Kick forward, at your target.","It's a front kick. Knee up in front of you, then straight out."]};
-const CAP={low:'knee',swing:'swing',leg:'leg',back:'leg'};
+  back:["Whoa, wrong way! A front kick goes straight ahead.","Kick straight in front of you, at your target.","It's a front kick. Knee up in front of you, then straight out."]};
+const CAP={low:'knee',swing:'swing',leg:'leg',back:'dir'};
 const lowerFirst=t=>t[0].toLowerCase()+t.slice(1);
 const KNEES=["Bend your knees.","Knees bent! Get back in your stance.","Soft knees. Sink into your stance.","Don't lock those legs. Bend your knees."];
 const STANCE=["Check your foundation: knees bent, back heel a little off the ground.","Good stance first: knees bent, hands up, back heel light.","Start from a strong stance. Bend your knees and float that back heel."];
@@ -745,7 +752,8 @@ const TRY=['Good try.','Nice effort.','Strong try.','Almost.','Close!'];
 const FIX={knee:['A little higher with that knee!','Knee up first!','Lift that knee higher!','Get that knee above your belt!'],
   recoil:['Bring that knee back!','Snap it back!','Recoil! Knee back up!','Pull it back fast!'],
   hands:['Hands up!','Guard up!','Keep those hands up!','Protect your face!'],
-  swing:['Knee up first, then kick!','Chamber first!','Fold that knee before you kick!'],leg:['Use your back leg!','Back leg, straight ahead!']};
+  swing:['Knee up first, then kick!','Chamber first!','Fold that knee before you kick!'],leg:['Use your back leg!','Back leg! The rear leg does the kicking.'],
+  dir:['Straight ahead, at your target!','Kick in front of you, not to the side!','Straight out in front!']};
 const AND_HANDS=[' And hands up!',' And keep that guard up!',' Hands stay up too!'];
 const NEXT=["Good effort.","Okay, let's see another one.","Alright, again.","Good effort. One more.","Okay, next one.","Keep going.","Let's see it again.","Good work. Another one.","Here comes the next one."]; // between kicks Kai stays neutral: effort, never a grade
 const MAX_FOCUS=3;   // a session has at most three focus areas (for example "hands up"); Kai may come back to a focus, but opens no fourth
@@ -758,14 +766,15 @@ const CLEAN_NOTE=["That's the way. Can you bring that knee even higher?","Sharp 
 const NOTE={knee:['Your extension is strong','you need to lift that knee higher',' with a high knee'],
   recoil:['Your extension is great','you need to bring that knee back',' with a sharp recoil'],
   hands:['Your extension is great','you need to keep your hands up',' with the hands up'],
-  swing:['I like your effort','you need to chamber first, knee up before the kick',' with a real chamber'],leg:['I like your effort','this kick comes from your back leg, straight ahead',' with the back leg']};
+  swing:['I like your effort','you need to chamber first, knee up before the kick',' with a real chamber'],leg:['I like your effort','this kick comes from your back leg, straight ahead',' with the back leg'],
+  dir:['I like your effort','a front kick goes straight out in front of you, at your target',' straight ahead']};
 const SIDE_OK=["Great job! This side looks great.","That side is sharp.","Nice work. That side looks strong."], SIDE_REST=["Great effort! Let's rest that leg.","Good work. Let's give that leg a rest.","Strong effort. Time to rest that leg."];
 const TURN_GAME=["Okay, black belt focus needed here. Don't do anything until I say switch sides. When I do, you're going to face the opposite direction, with your front still facing me. Quick and sharp. Get ready…"]; // owner's own words, 2026-11-30
 const TURN_EARLY=["Whoa, I didn't say switch sides yet! Next time, wait for it.","Ha! You moved before I said switch sides. Sneaky ninja! Wait for it next time.","Gotcha! Too early. Wait for my call next time."];
 const TURN_FAST=["Lightning fast!","Whoa, that was quick!","Fast turn! Nice."];
 const WATCH=["Watch this one.","Check out your best kick.","Look at this one.","watch this."];
 const CHEER=['Yes!','Got it!','Smash!','Nice one!','Boom!','Too easy!'], MISS=["Too slow! Next one.","Missed it. Here comes another.","Quick! Get the next one."];
-const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'back leg',speed:'control'};
+const WORK={knee:'chamber',recoil:'recoil',hands:'guard',swing:'chamber',leg:'back leg',dir:'aim',speed:'control'};
 let session={kicks:0,broken:0,last:null,focus:[]}, readyGo=()=>{}, skipGo=()=>{}, used={best:false,worst:false,moti:false};
 async function waitInView(id,m){ // never call a kick while the whole body is not on screen; nudge back into the stance, but do not stall
   if(m==='demo')return;let ok=0,last=-9999,t=0;
@@ -835,7 +844,7 @@ async function enterTrain(m){
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
       let kp=nextKick(performance.now()-150);
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
-      const variant=m!=='demo'?null:(side===1&&n===6&&redo===0)?'weak':(side===1&&n===5&&redo===0)?'swing':({3:'hands',8:'recoil'})[n];
+      const variant=m!=='demo'?null:(side===2&&n===2&&redo===0)?'front':(side===2&&n===5&&redo===0)?'side':(side===1&&n===6&&redo===0)?'weak':(side===1&&n===5&&redo===0)?'swing':({3:'hands',8:'recoil'})[n];
       if(m==='demo')demoKick(variant);
       let r=await Promise.race([kp,sleep(4500).then(()=>null)]);alive(id);
       if(!r){await say(`Kick when you're ready. ${W[n].toUpperCase()}!`,{pitch:1.6});alive(id);if(m==='demo')demoKick(variant);r=await kp;alive(id)}
@@ -858,8 +867,8 @@ async function enterTrain(m){
       session.kicks=total+n;if(main)session.last=main;recent.push(main);fast.push(r.dur<FAST_MS);slump=main?slump+1:0;
       // Owner, 2026-11-30: dropped hands and a real leg swing are never let go. A low chamber (a slight swing with a little
       // chamber) gets one rep to fix itself; if the next kick has it again, Kai corrects it. Everything else waits for the
-      // three-kick note as before.
-      const now=r.fault==='swing'?'swing':(r.fault==='knee'&&prevFault==='knee')?'knee':null;prevFault=r.fault||null;
+      // three-kick note as before. Owner, same day: the wrong leg or a kick that doesn't go out in front is corrected every time.
+      const now=(r.fault==='leg'||r.fault==='dir'||r.fault==='swing')?r.fault:(r.fault==='knee'&&prevFault==='knee')?'knee':null;prevFault=r.fault||null;
       const andHands=f=>r.hands&&f!=='hands'?pick('andh',AND_HANDS):'';
       let fb,fixed=false;
       if(n%NOTE_EVERY===0&&n<SET){
@@ -938,7 +947,7 @@ async function finish(){
   ++run;hush();phase='finish';setTurn(false);clearReplay();stamp('');tlog.video=[$('vid').videoWidth,$('vid').videoHeight];stopCamera();show('finish');
   const k=session.kicks;if(k){burst(1050,300,90);sfx.lock()}
   const line=k===0?`Good to see you, ${name}. See you next time!`
-    :session.focus.length?`${k} kicks today, ${name}. That's real work. Keep working on your ${[...new Set(session.focus.map(a=>WORK[a]))].join(' and your ')}. See you next time!`
+    :session.focus.length?`${k} kicks today, ${name}. That's real work. Keep working on your ${[...new Set(session.focus.map(a=>WORK[a]))].slice(0,3).join(' and your ')}. See you next time!`
     :`${k} kicks today, ${name}. Sharp kicks. I'm proud of your effort. See you next time!`;
   $('recap').textContent=line;
   try{await say(line)}catch(e){}
