@@ -273,7 +273,7 @@ const tlog={started:null,events:[],kicks:[],sent:false};
 addEventListener('pagehide',()=>{ // an unfinished session still reports in: Kai's lines and what she saw, no kick frames
   if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;
   try{fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',keepalive:true,headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},
-    body:JSON.stringify({look:LOOK,child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.kicks,video_size:[$('vid').videoWidth,$('vid').videoHeight],settings:{unfinished:true,phase},events:tlog.events.slice(-45),kicks:[]})})}catch(e){}
+    body:JSON.stringify({look:LOOK,child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.kicks,video_size:[$('vid').videoWidth,$('vid').videoHeight],settings:{unfinished:true,phase,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped},events:tlog.events.slice(-45),kicks:[]})})}catch(e){}
 });
 async function sendTestData(){ // automatic, at the end of every camera session: numbers only, no picture or video
   if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;$('saveBtn').textContent='Sending test data…';
@@ -288,7 +288,7 @@ const flags=()=>({phase,tracker:TRACK.kind,fps:TRACK.fps,state:det.state,inView:
 function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performance.now()),said:text,flags:flags(),pose:pts(live)})}
 function saveTestData(){
   const d=new Date(),pad=n=>String(n).padStart(2,'0');
-  const out={what:'Kai front kick prototype test data: joint positions and decisions only, no picture or video',saved:d.toISOString(),name,video:[$('vid').videoWidth,$('vid').videoHeight],settings:{MIN_FOOT,TARGET_H,PACE,SET},started:tlog.started,events:tlog.events,kicks:tlog.kicks};
+  const out={what:'Kai front kick prototype test data: joint positions and decisions only, no picture or video',saved:d.toISOString(),name,video:[$('vid').videoWidth,$('vid').videoHeight],settings:{MIN_FOOT,TARGET_H,PACE,SET,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped},started:tlog.started,events:tlog.events,kicks:tlog.kicks};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
   a.download=`kai-test-${name}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;document.body.appendChild(a);a.click();a.remove();
   $('saveBtn').textContent='Saved to Downloads';
