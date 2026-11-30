@@ -817,12 +817,12 @@ async function enterTrain(m){
         if(cur&&now-since>1500&&!$('coach').classList.contains('talking')&&(cur!==last?now-lastAt>3000:now-lastAt>6500)){last=cur;lastAt=now;if(cur==='back')backTold++;say(pick('h'+cur,HELP[cur]))}}
       $('skipBtn').hidden=true}
     popExample();
-    phase='train';det.spots=null;used={best:false,worst:false,moti:false};
+    phase='train';det.spots=null;used={best:false,worst:false,moti:false,ball:false};
     let total=0;
     for(let side=1;side<=2;side++){
     const recent=[];let sideDir=0,streak=0,lead=side===1?`${pick('inpos',INPOS)} Eyes straight ahead at your target, and listen for my count. ${pick('first',FIRST)} Ready…`:`Good. Now the other side. ${pick('stance',STANCE)} ${pick('first',FIRST)} Ready…`;
-    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0,lastKnee=-9,slump=0,notCounted=0,prevBad=null,lastHands=-9;const fast=[];clearReplay();
-    const extra=side===1?{stance:5,ball:[2,4,7,8][Math.floor(Math.random()*4)]}:{stance:-1,ball:Math.random()<.5?[4,5,7][Math.floor(Math.random()*3)]:-1};
+    pips();setStreak(0);$('sideLab').textContent=`SIDE ${side} OF 2`;let redo=0,lastKnee=-9,slump=0,notCounted=0,prevBad=null,lastHands=-9,prevFault=null;const fast=[];clearReplay();
+    const extra=side===1?{stance:5,ball:[2,4,7,8][Math.floor(Math.random()*4)]}:{stance:-1,ball:(!used.ball||Math.random()<.5)?[4,5,7][Math.floor(Math.random()*3)]:-1}; // the ball of the foot is heard at least once a session
     for(let n=1;n<=SET;n++){
       await say(lead);alive(id);
       await untilStance(id);await sleep(PACE);alive(id);
@@ -853,18 +853,26 @@ async function enterTrain(m){
       setStreak(streak);
       $('pips').children[n-1].className='pip '+(main?'try':'clean');
       session.kicks=total+n;if(main)session.last=main;recent.push(main);fast.push(r.dur<FAST_MS);slump=main?slump+1:0;
-      let fb;
+      // Owner, 2026-11-30: dropped hands and a real leg swing are never let go. A low chamber (a slight swing with a little
+      // chamber) gets one rep to fix itself; if the next kick has it again, Kai corrects it. Everything else waits for the
+      // three-kick note as before.
+      const now=r.fault==='swing'?'swing':(r.fault==='knee'&&prevFault==='knee')?'knee':null;prevFault=r.fault||null;
+      const andHands=f=>r.hands&&f!=='hands'?pick('andh',AND_HANDS):'';
+      let fb,fixed=false;
       if(n%NOTE_EVERY===0&&n<SET){
         // Kai watches three kicks, then teaches the one thing she saw more than once. One clear comment beats three shaky ones.
-        const last3=recent.slice(-NOTE_EVERY),seen=k=>last3.filter(x=>x===k).length,f=['swing','leg','knee','recoil'].find(k=>seen(k)>=2&&okArea(k));
+        const last3=recent.slice(-NOTE_EVERY),seen=k=>last3.filter(x=>x===k).length,f=now||['swing','leg','knee','recoil'].find(k=>seen(k)>=2&&okArea(k));
         const rushing=fast.slice(-NOTE_EVERY).filter(Boolean).length>=2&&okArea('speed');
-        if(f){openArea(f);const [good,fix,tail]=NOTE[f];fb=`${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}`}
+        if(f){openArea(f);const [good,fix,tail]=NOTE[f];fb=`${pick('intro',INTRO)} ${good}, but ${fix}. ${pick('again',AGAIN)(tail)}${andHands(f)}`;fixed=true}
+        else if(r.hands){openArea('hands');lastHands=n;fb=`Good effort. ${pick('fxhands',FIX.hands)}`;fixed=true}
         else if(rushing){openArea('speed');fb=pick('speed',SPEED)}
-        else if(r.hands&&okArea('hands')){openArea('hands');lastHands=n;fb=`Good effort. ${pick('fxhands',FIX.hands)}`}
         else fb=last3.filter(x=>!x).length>=2?pick('cnote',CLEAN_NOTE):pick('mnote',MIXED_NOTE);
-      }else if(r.hands&&okArea('hands')&&n-lastHands>=2){openArea('hands');lastHands=n;fb=`Good effort. ${pick('fxhands',FIX.hands)}`} // a dropped guard needs no second look
+      }else if(now){openArea(now);fb=`Good effort. ${pick('fx'+now,FIX[now])}${andHands(now)}`;fixed=true}
+      else if(r.hands){openArea('hands');lastHands=n;fb=`Good effort. ${pick('fxhands',FIX.hands)}`;fixed=true} // a dropped guard is named every time
       else fb=pick('next',NEXT);
-      if(n<SET&&n%NOTE_EVERY!==0){if(n===extra.stance)fb+=' '+pick('smid',STANCE_MID);else if(n===extra.ball)fb+=' '+pick('ball',BALL)}
+      if(n<SET&&n%NOTE_EVERY!==0){
+        // never pile a reminder on top of a correction: it waits for the next kick with room for it
+        if(!fixed){if(extra.stance>0&&n>=extra.stance){extra.stance=-1;fb+=' '+pick('smid',STANCE_MID)}else if(extra.ball>0&&n>=extra.ball){extra.ball=-1;used.ball=true;fb+=' '+pick('ball',BALL)}}}
       if(n===SET){
         const close=(!recent[SET-1]&&!recent[SET-2])?pick('sok',SIDE_OK):pick('srest',SIDE_REST);
         await say(`${fb} ${close}`);alive(id);
