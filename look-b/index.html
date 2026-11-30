@@ -585,11 +585,15 @@ function readPose(lm,asp){
     det.still=(det.px&&Math.abs(aL.x-det.px[0])+Math.abs(aR.x-det.px[1])<.03*torso)?(det.still||0)+1:0;det.px=[aL.x,aR.x]; // feet planted
     if(det.still>8&&Math.abs(aL.x-aR.x)>.3*torso&&Math.max(lL,lR)<.1){const hi=Math.max(aL.x,aR.x),lo=Math.min(aL.x,aR.x);det.spots=pose.dir>0?{f:hi,r:lo}:{f:lo,r:hi}} // where the front foot and the rear foot stand (no labels)
     if(Math.max(lL,lR)>.22){det.state='up';det.leg=lR>lL?'R':'L';det.idle=0;
-      det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now(),view:det.inView,dir:pose.dir,spots:det.spots,sx:0,sn:0,minAng:180,fwd:0,back:0,footH:-9};
+            det.st={knee:-9,ext:false,recoil:false,hands:0,liftMax:0,down:0,t0:performance.now(),view:det.inView,dir:pose.dir,spots:det.spots,sx:0,sn:0,minAng:180,fwd:0,back:0,footH:-9,pL:{x:aL.x,y:aL.y},pR:{x:aR.x,y:aR.y},swaps:0};
       det.onPhase('chamber')}
     return;
   }
-  const Rr=det.leg==='R', hipL=P(Rr?24:23), knee=P(Rr?26:25), ank=Rr?aR:aL, s=det.st, lf=Rr?lR:lL;
+  // From the side the tracker sometimes swaps its left and right leg labels in the middle of a kick. A swap shows as both feet
+  // jumping to each other's place in one frame. Follow the kicking foot through it, or one kick is read as a short kick plus a
+  // second kick nobody threw (the target then explodes on its own).
+  const s=det.st;{const pL=s.pL,pR=s.pR;if(pL&&D(aL,pR)+D(aR,pL)+.1*torso<D(aL,pL)+D(aR,pR)){det.leg=det.leg==='R'?'L':'R';s.swaps++}s.pL={x:aL.x,y:aL.y};s.pR={x:aR.x,y:aR.y}}
+  const Rr=det.leg==='R', hipL=P(Rr?24:23), knee=P(Rr?26:25), ank=Rr?aR:aL, lf=Rr?lR:lL;
   fx.trail.push({x:ank.x/asp,y:ank.y});if(fx.trail.length>9)fx.trail.shift();
   s.liftMax=Math.max(s.liftMax,lf); s.knee=Math.max(s.knee,(hipL.y-knee.y)/torso);
   const v1={x:hipL.x-knee.x,y:hipL.y-knee.y}, v2={x:ank.x-knee.x,y:ank.y-knee.y};
@@ -703,7 +707,8 @@ async function replay(id){
 
 /* ---------- Coaching flow ---------- */
 det.onKick=r=>{if(location.hash==='#test')console.log('KICK',JSON.stringify(r),det.leg);if(kickWait){const k=kickWait;kickWait=null;k(r)}};
-const nextKick=()=>new Promise(r=>kickWait=r);
+// a kick only answers the number if it started after the target appeared; a movement already under way is not a kick for this number
+const nextKick=after=>new Promise(res=>{const f=r=>{if(after&&r.t0<after){tlog.events.push({t:Math.round(performance.now()),note:'movement that started before the count was not taken as a kick',result:r});kickWait=f;return}res(r)};kickWait=f});
 async function untilStance(id){let t=0;while(det.state!=='idle'||det.idle<3){await sleep(40);alive(id);if((t+=40)>1500)break}}
 const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
 try{pools.name=+localStorage.getItem('kaiNameLine')}catch(e){}
@@ -825,7 +830,7 @@ async function enterTrain(m){
       if(m!=='demo'&&det.straight>5&&lastKnee<0){lastKnee=n;await say(pick('knees',KNEES));alive(id);await sleep(300)}
       if(Math.abs(det.nso)>.06)sideDir+=Math.sign(det.nso); // which way the child faces on this side
       setNum(n,false);setTurn(true);spawnBoard(n);sfx.ready();
-      let kp=nextKick();
+      let kp=nextKick(performance.now()-150);
       await say(W[n].toUpperCase()+'!',{rate:.92,pitch:1.7});alive(id);
       const variant=m!=='demo'?null:(side===1&&n===6&&redo===0)?'weak':(side===1&&n===5&&redo===0)?'swing':({3:'hands',8:'recoil'})[n];
       if(m==='demo')demoKick(variant);
