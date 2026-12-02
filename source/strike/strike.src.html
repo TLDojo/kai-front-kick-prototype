@@ -1,7 +1,8 @@
-<title>Dojo Jab-a-Mole V2</title>
-<!-- Jab-a-Mole V2 (test version): the new courtyard look from the owner's build kit (2026-12-02).
+<title>Dojo Strike-a-Mole</title>
+<!-- Strike-a-Mole (test version, was Jab-a-Mole V2): the courtyard look from the owner's build kit (2026-12-02),
+     renamed by the owner the same day: either hand, any strike.
      A copy of source/jab/jab.src.html with a new look. The original game page is not changed.
-     Build: python3 source/jab-v2/build.py  (writes jab-a-mole-v2/index.html; pictures and video sit beside it) -->
+     Build: python3 source/strike/build.py  (writes strike-a-mole/index.html; pictures and video sit beside it) -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
 <style>
 :root{
@@ -34,7 +35,12 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 .testnote{position:absolute;left:30px;bottom:16px;font-size:14px;font-weight:800;letter-spacing:.14em;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;z-index:5}
 
 /* ---------- Opening ---------- */
-#openVid,#openPoster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#openVid,#openPoster,#idleVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#idleVid,#openPoster{animation:breathe 4.2s ease-in-out infinite;transform-origin:72% 100%}
+@keyframes breathe{0%,100%{scale:1}50%{scale:1.012}}
+#wl,#fl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#micHint{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:900;color:#fff;background:rgba(0,0,0,.6);border-radius:99px;padding:10px 18px}
+#micHint i{width:14px;height:14px;border-radius:50%;background:var(--hot);animation:blink 1s steps(2) infinite}
 .bubble{position:absolute;left:44px;top:470px;width:640px;min-height:110px;box-sizing:border-box;background:#fff;color:#000;border:5px solid #000;border-radius:26px;padding:16px 24px 18px;font-size:30px;font-weight:800;line-height:1.2;box-shadow:10px 10px 0 var(--red);margin:0;animation:slam .4s cubic-bezier(.2,1.4,.3,1) both;z-index:4}
 .bubble::before{content:"MASTER KAI";display:block;font-size:14px;letter-spacing:.16em;color:var(--red);font-weight:900;margin-bottom:4px}
 .step{position:absolute;left:44px;top:670px;display:flex;gap:16px;align-items:center;z-index:4}
@@ -69,7 +75,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 .board small{display:block;font-size:14px;font-weight:900;letter-spacing:.18em;color:var(--gold)}
 .board span{display:block;font-size:52px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
 #best{position:absolute;right:28px;top:128px;width:300px;text-align:center;font-size:14px;font-weight:900;letter-spacing:.16em;color:#fff;text-shadow:0 2px 4px #000;z-index:5}
-#chip{position:absolute;left:460px;top:38px;font-size:15px;font-weight:900;letter-spacing:.16em;padding:7px 14px;border:3px solid #fff;border-radius:99px;background:rgba(0,0,0,.45);z-index:5}
+#chip{position:absolute;left:556px;top:38px;font-size:15px;font-weight:900;letter-spacing:.16em;padding:7px 14px;border:3px solid #fff;border-radius:99px;background:rgba(0,0,0,.45);z-index:5}
 #chip.demo{background:#fff;color:#000}
 #chip i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--hot);margin-right:8px;animation:blink 1s steps(2) infinite}
 .stamp{position:absolute;left:50%;top:150px;translate:-50% 0;font-weight:900;font-style:italic;font-size:44px;letter-spacing:.04em;padding:6px 26px;background:#000;color:#fff;border:4px solid #fff;transform:skewX(-10deg);white-space:nowrap;opacity:0;pointer-events:none;z-index:5}
@@ -103,7 +109,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 
 /* ---------- Finish ---------- */
 #finish .court{position:absolute;inset:0;background:url(courtyard.webp) center/cover;filter:brightness(.45)}
-#finish img.k{position:absolute;left:150px;top:40px;height:840px;width:auto;filter:drop-shadow(0 16px 0 rgba(0,0,0,.35))}
+#finish img.k{position:absolute;left:150px;top:40px;height:840px;width:auto;filter:drop-shadow(0 16px 0 rgba(0,0,0,.35));transform-origin:50% 100%;animation:ponder 3.6s ease-in-out infinite}
+@keyframes ponder{0%,100%{rotate:0deg;translate:0 0}30%{rotate:-1.2deg;translate:0 -4px}65%{rotate:.8deg;translate:0 -2px}}
 #finish h2{position:absolute;left:700px;top:210px;margin:0;font-weight:900;font-style:italic;font-size:128px;line-height:.86;text-transform:uppercase;letter-spacing:-.03em;transform:skewX(-6deg);animation:slam .5s cubic-bezier(.2,1.4,.3,1) both;text-shadow:0 6px 0 #000}
 #finish h2 b{color:var(--hot);display:block}
 #recap{position:absolute;left:700px;top:470px;width:660px;font-size:34px;font-weight:800;line-height:1.2;margin:0;text-shadow:0 2px 6px #000}
@@ -114,22 +121,26 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 <div id="fit"><div id="stage">
 
 <section class="screen" id="welcome">
-  <img id="openPoster" src="opening-poster.jpg" alt="">
-  <video id="openVid" src="opening.mp4" poster="opening-poster.jpg" playsinline muted preload="auto" hidden></video>
-  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <img id="openPoster" src="opening-start.jpg" alt="">
+  <video id="idleVid" src="opening-idle.mp4" poster="opening-start.jpg" playsinline muted loop autoplay preload="auto"></video>
+  <video id="openVid" src="opening.mp4" poster="opening-start.jpg" playsinline muted preload="auto" hidden></video>
+  <div class="lantern" style="left:259px;top:182px"></div><div class="lantern b" style="left:1368px;top:306px;width:160px;height:160px;margin:-80px 0 0 -80px"></div>
+  <canvas id="wl" width="1440" height="900"></canvas>
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>STRIKE-A-MOLE</b></div>
   <button id="fsBtn">Full screen</button>
   <button class="btn" id="startBtn"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 14h8l10-9v30l-10-9H4z" fill="#000"/><path d="M27 12c4 4 4 12 0 16M31 7c7 7 7 19 0 26" fill="none" stroke="#D40000" stroke-width="3.5" stroke-linecap="round"/></svg>Tap to hear Kai</button>
   <p class="bubble" id="wCap" aria-live="polite" hidden></p>
   <div class="step" id="stepName" hidden>
     <input id="nameIn" type="text" autocomplete="off" maxlength="40" placeholder="Type your name" aria-label="Your name">
     <button class="btn" id="nameBtn">That's me!</button>
+    <span id="micHint" hidden><i></i>Say your name, or type it</span>
   </div>
   <div class="step" id="stepRules" hidden><button class="link" id="rulesSkip">Skip the rules</button></div>
   <div class="cam-row" id="camRow" hidden>
     <button class="btn red" id="camBtn"><i></i>Turn Camera On</button>
     <button class="link" id="demoBtn" hidden>Builder's test: sample movement</button>
   </div>
-  <div class="testnote">TEST VERSION · JAB-A-MOLE V2</div>
+  <div class="testnote">TEST VERSION · STRIKE-A-MOLE</div>
 </section>
 
 <section class="screen" id="train" hidden>
@@ -141,7 +152,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
     <canvas id="cv" width="1440" height="900"></canvas>
     <div id="flash"></div>
   </div>
-  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>STRIKE-A-MOLE</b></div>
   <span id="chip"><i></i>LIVE</span>
   <div class="board"><div><small>SECONDS</small><span id="num">0</span></div><div><small>NINJAS</small><span id="ninjas">0</span></div></div>
   <div id="best">BEST 0 SECONDS</div>
@@ -160,8 +171,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 
 <section class="screen" id="finish" hidden>
   <div class="court"></div>
+  <canvas id="fl" width="1440" height="900"></canvas>
   <img class="k" src="kai-curious.webp" alt="Master Kai">
-  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>STRIKE-A-MOLE</b></div>
   <h2>Great <b>work.</b></h2>
   <p id="recap"></p>
   <div class="step"><button class="btn red" id="againBtn">Play again</button><button class="btn line" id="homeBtn">Back to start</button><button class="link" id="saveBtn">Save test data</button></div>
@@ -179,7 +191,7 @@ const MOVE_AT=6, ALL_MOVE_AT=12;
 const GMA_FROM=3, GMA_CHANCE=.25, GMA_WITH_AT=10;
 const SNAP=.22;      // a hit needs the fist to have moved this far (torso lengths) in 0.3 s: a jab, never a resting glove
 const RAD=.5;        // target size (torso lengths)
-const EGG_CHANCE=.08;// the time-card gag: 8% of Play Again screens after the second round, once a session
+// the time-card gag: on the Play Again screen after the second game, once a session (owner wanted to see it in normal play)
 let name='ninja', mode=null, run=0, unlocked=false, stream=null, landmarker=null, lmFail=false;
 let phase='welcome'; // welcome | position | ready | play | over | finish
 const W=1440,H=900;
@@ -195,8 +207,8 @@ function talking(on){talkN=Math.max(0,talkN+(on?1:-1));$('coach').classList.togg
 const STORE={url:'https://jokqvpprmrustdqxsqej.supabase.co',key:'sb_publishable_9b6Z-n7u-0FiHodINkDIAg_VXO9WT-_'};
 const tlog={started:null,events:[],games:[],sent:false};
 let session={games:0,ninjas:0,best:0,gma:0,egg:false};
-function row(extra){return {look:'JAB2',child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.ninjas,video_size:[$('vid').videoWidth,$('vid').videoHeight],
-  settings:Object.assign({game:'jab-a-mole',version:2,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped,games:session.games,best:session.best,egg:session.egg,LIFE0,LIFE_K,LIFE_MIN,SNAP,RAD},extra||{}),events:tlog.events,kicks:tlog.games}}
+function row(extra){return {look:'STRIKE',child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.ninjas,video_size:[$('vid').videoWidth,$('vid').videoHeight],
+  settings:Object.assign({game:'strike-a-mole',version:2,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped,games:session.games,best:session.best,egg:session.egg,LIFE0,LIFE_K,LIFE_MIN,SNAP,RAD},extra||{}),events:tlog.events,kicks:tlog.games}}
 addEventListener('pagehide',()=>{
   if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;
   try{fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',keepalive:true,headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},
@@ -214,9 +226,9 @@ function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performanc
 function note(text,extra){tlog.events.push(Object.assign({t:Math.round(performance.now()),note:text},extra||{}));if(TEST)console.log('NOTE',text)}
 function saveTestData(){
   const d=new Date(),pad=n=>String(n).padStart(2,'0');
-  const out=Object.assign({what:'Kai Jab-a-Mole V2 test data: joint positions and game events only, no picture or video',saved:d.toISOString()},row());
+  const out=Object.assign({what:'Kai Strike-a-Mole test data: joint positions and game events only, no picture or video',saved:d.toISOString()},row());
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
-  a.download=`kai-jab2-${name}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;document.body.appendChild(a);a.click();a.remove();
+  a.download=`kai-strike-${name}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;document.body.appendChild(a);a.click();a.remove();
   $('saveBtn').textContent='Saved to Downloads';
 }
 // one playback queue: a new line waits for the one before it
@@ -232,11 +244,11 @@ const VOICE_FN=STORE.url+'/functions/v1/kai-voice';
 let vToken=null,vTokenP=null,voiceDown=false;const vCache=new Map();
 async function voiceToken(){
   if(vToken&&vToken.exp>Date.now()/1000+60)return vToken.at;
-  try{const k=JSON.parse(localStorage.getItem('kai-jab2-voice')||'null');if(k&&k.exp>Date.now()/1000+60){vToken=k;return k.at}}catch(e){}
+  try{const k=JSON.parse(localStorage.getItem('kai-strike-voice')||'null');if(k&&k.exp>Date.now()/1000+60){vToken=k;return k.at}}catch(e){}
   if(!vTokenP)vTokenP=(async()=>{ // a quiet anonymous sign-in, the same way the voice test page does it
     const r=await fetch(STORE.url+'/auth/v1/signup',{method:'POST',headers:{apikey:STORE.key,'Content-Type':'application/json'},body:'{}'});
     const j=await r.json();if(!r.ok||!j.access_token)throw new Error('sign-in '+r.status);
-    vToken={at:j.access_token,exp:Math.floor(Date.now()/1000)+(j.expires_in||3600)};try{localStorage.setItem('kai-jab2-voice',JSON.stringify(vToken))}catch(e){}
+    vToken={at:j.access_token,exp:Math.floor(Date.now()/1000)+(j.expires_in||3600)};try{localStorage.setItem('kai-strike-voice',JSON.stringify(vToken))}catch(e){}
     return vToken.at})().finally(()=>{vTokenP=null});
   return vTokenP;
 }
@@ -246,7 +258,7 @@ function voiceGet(text){ // starts fetching as soon as a line is queued, so it i
     if(voiceDown)throw new Error('voice down');
     const at=await voiceToken();
     const r=await fetch(VOICE_FN+'?tts',{method:'POST',headers:{apikey:STORE.key,Authorization:'Bearer '+at,'Content-Type':'application/json'},body:JSON.stringify({text})});
-    if(r.status===401){try{localStorage.removeItem('kai-jab2-voice')}catch(e){}vToken=null}
+    if(r.status===401){try{localStorage.removeItem('kai-strike-voice')}catch(e){}vToken=null}
     if(!r.ok){if(r.status===403||r.status===429||r.status===503)voiceDown=true;throw new Error('voice '+r.status)}
     return AC().decodeAudioData(await r.arrayBuffer());
   })();
@@ -376,6 +388,7 @@ function readPose(lm,asp){
   det.close=T>CLOSE_T||(det.head&&!det.belt&&T>.3);
   det.far=T<FAR_T;
   det.inView=det.head&&det.belt&&!det.close;
+  det.room=nose.y>.24;   // room above the head for the high ninjas
   det.off=sh.x<vx+.17||sh.x>1-vx-.17;
   const k=det.anchor?.25:1;det.anchor=det.anchor?{x:det.anchor.x+(sh.x-det.anchor.x)*k,y:det.anchor.y+(sh.y-det.anchor.y)*k}:{x:sh.x,y:sh.y};det.T=det.T+(T-det.T)*k;det.asp=asp;
   const now=performance.now();det.handPts=[];
@@ -390,25 +403,26 @@ function snapped(side){const h=det.hist[side];if(h.length<2)return false;const a
 
 /* ---------- Targets (same placement rules as the original) ---------- */
 let targets=[],fx={ink:[],rings:[],leaves:[]};
-function tPos(t){const T=det.T,a=det.anchor||{x:.5,y:.4},asp=det.asp||ASP;return{x:a.x+t.dx*T/asp,y:a.y+t.dy*T,r:Math.max(.06,RAD*T)}}
-const SH_W=.45, REACH_MIN=.7, REACH_MAX=1.3, HEAD_DY=-.55;
+function tPos(t){const T=det.T,a=det.anchor||{x:.5,y:.4},asp=det.asp||ASP;return{x:a.x+t.dx*T/asp,y:a.y+t.dy*T,r:Math.min(.13,Math.max(.06,RAD*T))}}
+const SH_W=.45, REACH_MIN=.7, REACH_MAX=1.3, REACH_UP=1.45, HEAD_DY=-.55;
 function okSpot(dx,dy){
   const reach=Math.min(Math.hypot(dx-SH_W,dy),Math.hypot(dx+SH_W,dy));
-  if(reach<REACH_MIN||reach>REACH_MAX)return false;
-  if(Math.hypot(dx,dy-HEAD_DY)<RAD+.5)return false;
+  if(reach<REACH_MIN||reach>(dy<-.5?REACH_UP:REACH_MAX))return false; // a straight-up strike reaches a little further
+  if(Math.hypot(dx,dy-HEAD_DY)<RAD+(dy<-.9?.1:.2))return false;      // never on the face (a ninja may sit right above the head)
   if(Math.abs(dx)<RAD+.35&&dy>-.3)return false;
   const p=tPos({dx,dy}),asp=det.asp||ASP,vx=visibleX();
-  if(!(p.x>vx+p.r/asp+.02&&p.x<1-vx-p.r/asp-.02&&p.y>p.r+.02&&p.y<.96-p.r))return false; // inside the stage
+  if(!(p.x>vx+p.r/asp+.02&&p.x<1-vx-p.r/asp-.02&&p.y>p.r*.7+.02&&p.y<.96-p.r))return false; // inside the stage (a high one may tuck under the top edge a little)
   const c=cover(),S=toStage(p.x,p.y),r=p.r*c.dh;
   return !(S.Y-r<165&&(S.X+r>1090||S.X-r<500));      // clear of the title plate and the scoreboard
 }
 // doorSide: the first ninja comes from the doorway side (the left of the screen) when it can be reached there
 function freeSpot(avoid,doorSide){
   const asp=det.asp||ASP;
-  for(let i=0;i<120;i++){
+  // pick a height first so high spots come up as often as low ones (owner, 2026-12-02): high (some straight up), middle, low
+  const zones=[[-1.45,-.55,.45],[-.55,.2,.35],[.2,.9,.2]];let zi=0,u=Math.random();while(zi<2&&u>zones[zi][2]){u-=zones[zi][2];zi++}
+  for(let i=0;i<160;i++){
     let side=Math.random()<.5?-1:1;if(doorSide&&i<80)side=mode==='demo'?-1:1; // screen left is camera right in the mirror
-    const a=R(-Math.PI*.95,Math.PI*.3),d=R(REACH_MIN+.05,REACH_MAX-.05);
-    const dx=side*(SH_W+Math.cos(a)*d),dy=Math.sin(a)*d;
+    const z=zones[i<100?zi:(i>>2)%3],up=z===zones[0]&&Math.random()<.15,dy=up?R(-1.4,-1.1):R(z[0],z[1]),dx=up?R(-.3,.3):side*R(.2,1.75); // up: straight above the head
     if(!okSpot(dx,dy))continue;
     const p=tPos({dx,dy}),r=p.r;
     if((det.handPts||[]).some(h=>Math.hypot((h.x-p.x)*asp,h.y-p.y)<r*1.9))continue;
@@ -444,7 +458,7 @@ function checkHits(){
 
 /* ---------- Art ---------- */
 const IMG=src=>{const i=new Image();i.src=src;return i};
-const ART={ninja:IMG('jab-ninja.webp'),gma:IMG('jab-grandma.webp'),gL:IMG('glove-left.webp'),gR:IMG('glove-right.webp')};
+const ART={ninja:IMG('jab-ninja.webp'),gma:IMG('jab-grandma.webp'),gL:IMG('glove-left.webp'),gR:IMG('glove-right.webp'),court:IMG('courtyard.webp')};
 const ok=i=>i.complete&&i.naturalWidth;
 function drawNinja(ctx,X,Y,Rd,t,now,left){ // the owner's ninja in a round wall medallion, with an expiry ring
   ctx.save();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=Rd*.3;ctx.shadowOffsetY=Rd*.08;
@@ -455,14 +469,11 @@ function drawNinja(ctx,X,Y,Rd,t,now,left){ // the owner's ninja in a round wall 
   if(left!=null){ctx.lineWidth=Math.max(7,Rd*.13);ctx.lineCap='round';ctx.strokeStyle=left<.35?'#ff3b2f':'#ffe08a';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=12;
     ctx.beginPath();ctx.arc(X,Y,Rd*1.22,-Math.PI/2,-Math.PI/2+left*Math.PI*2);ctx.stroke();ctx.shadowBlur=0}
 }
-function drawGrandma(ctx,X,Y,Rd,t,now,dizzy,left){ // the owner's Grandma in an arched window
-  const w=Rd*1.9,h=Rd*2.2,x0=X-w/2,y0=Y-h*.48,arch=()=>{ctx.beginPath();ctx.moveTo(x0,y0+h);ctx.lineTo(x0,y0+w/2);ctx.arc(X,y0+w/2,w/2,Math.PI,0);ctx.lineTo(x0+w,y0+h);ctx.closePath()};
+function drawGrandma(ctx,X,Y,Rd,t,now,dizzy,left){ // the owner's Grandma, just her face cut out, no window or frame
+  const S=Rd*2.3,y0=Y-Rd*1.05,x0=X-Rd*.95,w=Rd*1.9,h=Rd*2.1;
   ctx.save();ctx.translate(X,Y);ctx.rotate(dizzy?Math.sin(now/60)*.12:0);ctx.translate(-X,-Y);
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=Rd*.3;arch();ctx.fillStyle='#10302c';ctx.fill();ctx.restore();
-  ctx.save();arch();ctx.clip();if(ok(ART.gma)){const S=Rd*2.2;ctx.drawImage(ART.gma,X-S/2,y0+h-S*.98,S,S)}ctx.restore();
-  arch();ctx.lineWidth=Rd*.12;ctx.strokeStyle='#6b3b1f';ctx.stroke();ctx.lineWidth=Rd*.035;ctx.strokeStyle='#c9a25a';ctx.stroke();
-  ctx.fillStyle='#6b3b1f';ctx.fillRect(x0-Rd*.12,y0+h-Rd*.05,w+Rd*.24,Rd*.14);
-  if(left!=null){ctx.lineWidth=Math.max(5,Rd*.08);ctx.lineCap='round';ctx.strokeStyle='rgba(255,182,213,.95)';ctx.beginPath();ctx.moveTo(x0,y0+h+Rd*.22);ctx.lineTo(x0+w*left,y0+h+Rd*.22);ctx.stroke()}
+  if(ok(ART.gma)){ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=Rd*.25;ctx.shadowOffsetY=Rd*.06;ctx.drawImage(ART.gma,X-S/2,Y-S/2,S,S);ctx.restore()}
+  if(left!=null){ctx.lineWidth=Math.max(5,Rd*.08);ctx.lineCap='round';ctx.strokeStyle='rgba(255,182,213,.95)';ctx.beginPath();ctx.moveTo(x0,y0+h+Rd*.12);ctx.lineTo(x0+w*left,y0+h+Rd*.12);ctx.stroke()}
   if(dizzy){ctx.fillStyle='#ffd400';ctx.strokeStyle='#000';ctx.lineWidth=2;
     for(let i=0;i<4;i++){const a=now/250+i*Math.PI/2,x=X+Math.cos(a)*Rd*.9,y=y0-Rd*.1+Math.sin(a)*Rd*.22;ctx.beginPath();
       for(let k=0;k<10;k++){const r=k%2?Rd*.07:Rd*.16,b=k*Math.PI/5-Math.PI/2;ctx.lineTo(x+Math.cos(b)*r,y+Math.sin(b)*r)}ctx.closePath();ctx.fill();ctx.stroke()}}
@@ -499,12 +510,26 @@ function drawTargets(ctx,now){
   for(const r of fx.rings){const k=(now-r.t0)/520;if(k<0)continue;ctx.globalAlpha=1-k;ctx.strokeStyle=r.col;ctx.lineWidth=14*(1-k)+2;ctx.beginPath();ctx.arc(r.X,r.Y,r.max*k,0,7);ctx.stroke();ctx.globalAlpha=1}
 }
 // falling maple leaves at the edges of the courtyard, never over the middle where the targets are
-function drawLeaves(ctx,now,dt){
-  if(fx.leaves.length<7&&Math.random()<dt*.9){const L=Math.random()<.5;fx.leaves.push({x:L?R(10,230):R(1210,1430),y:-20,vy:R(28,55),sw:R(.6,1.4),ph:R(0,6),r:R(0,6),vr:R(-1.5,1.5),s:R(9,15),c:['#e0521f','#c8331a','#f08a24'][Math.floor(R(0,3))]})}
-  for(const l of fx.leaves){l.y+=l.vy*dt;l.r+=l.vr*dt;const x=l.x+Math.sin(now/700*l.sw+l.ph)*22;
+function drawLeaves(ctx,now,dt,list){
+  list=list||fx.leaves;
+  if(list.length<12&&Math.random()<dt*1.6){const L=Math.random()<.5;list.push({x:L?R(10,330):R(1110,1430),y:-20,vy:R(35,70),sw:R(.6,1.4),ph:R(0,6),r:R(0,6),vr:R(-1.8,1.8),s:R(13,22),c:['#e0521f','#c8331a','#f08a24','#d9401c'][Math.floor(R(0,4))]})}
+  for(const l of list){l.y+=l.vy*dt;l.r+=l.vr*dt;const x=l.x+Math.sin(now/700*l.sw+l.ph)*22;
     ctx.save();ctx.translate(x,l.y);ctx.rotate(l.r);ctx.fillStyle=l.c;ctx.beginPath();
     for(let k=0;k<10;k++){const rr=k%2?l.s*.45:l.s,b=k*Math.PI/5;ctx.lineTo(Math.cos(b)*rr,Math.sin(b)*rr)}ctx.closePath();ctx.fill();ctx.restore()}
-  fx.leaves=fx.leaves.filter(l=>l.y<H+30);
+  for(let i=list.length-1;i>=0;i--)if(list[i].y>H+30)list.splice(i,1);
+}
+// leaves on the start and finish screens too
+const wLeaves=[],fLeaves=[];let lastL=0;
+(function leafLoop(now){requestAnimationFrame(leafLoop);const dt=lastL?Math.min(.1,(now-lastL)/1000):0;lastL=now;
+  for(const [scr,cv,list] of [['welcome','wl',wLeaves],['finish','fl',fLeaves]]){if($(scr).hidden)continue;const c=$(cv).getContext('2d');c.clearRect(0,0,W,H);drawLeaves(c,now,dt,list)}})(0);
+// the two courtyard lanterns sway a touch on their hooks (cut from the courtyard picture, soft edges)
+const LANT=[{x:236,y:228,w:96,h:120},{x:1316,y:228,w:96,h:120}];let lantImg=null;
+function drawLanterns(ctx,now,alpha){
+  if(!ok(ART.court))return;
+  if(!lantImg){lantImg=LANT.map(L=>{const c=document.createElement('canvas');c.width=L.w;c.height=L.h;const g=c.getContext('2d'),k=ART.court.naturalWidth/W;
+    g.drawImage(ART.court,(L.x-L.w/2)*k,(L.y-4)*k,L.w*k,L.h*k,0,0,L.w,L.h);
+    g.globalCompositeOperation='destination-in';const m=g.createRadialGradient(L.w/2,L.h*.45,L.w*.2,L.w/2,L.h*.45,L.w*.62);m.addColorStop(0,'#000');m.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=m;g.fillRect(0,0,L.w,L.h);return c})}
+  LANT.forEach((L,i)=>{ctx.save();ctx.globalAlpha=alpha;ctx.translate(L.x,L.y);ctx.rotate(Math.sin(now/950+i*1.7)*.045);ctx.drawImage(lantImg[i],-L.w/2,-4);ctx.restore()});
 }
 
 /* ---------- The time-card gag: Grandma runs the operation (Play Again screen only) ---------- */
@@ -512,7 +537,7 @@ const HATCH={x:1333,y:393,w:92,h:92};
 let egg=null;
 function eggMaybe(){
   if(egg||session.egg)return;
-  const eligible=FORCE_EGG||(session.games>=2&&Math.random()<EGG_CHANCE);if(!eligible)return;
+  const eligible=FORCE_EGG||session.games>=2;if(!eligible)return;
   session.egg=true;egg={t0:performance.now(),sounds:{}};note('time-card gag played');
 }
 function eggCancel(){egg=null}
@@ -578,6 +603,7 @@ function loop(now){
     if(v.videoWidth&&landmarker&&v.currentTime!==lastVT){lastVT=v.currentTime;
       try{const r=landmarker.detectForVideo(v,now);trackRate(now);const lm=r.landmarks&&r.landmarks[0];
         if(lm){live=lm;readPose(lm,v.videoWidth/v.videoHeight)}else{live=null;det.present=det.inView=det.head=det.belt=false;det.handPts=[]}}catch(e){}}}
+  if(mirror<.98)drawLanterns(ctx,now,1-mirror);
   drawLeaves(ctx,now,dt);
   drawOutline(ctx,mirror);
   if(live)drawWire(ctx,live,mirror*.9);
@@ -626,11 +652,11 @@ function stamp(t,c){const s=$('stamp');s.textContent=t;s.className='stamp';void 
 
 const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
 const NAME_LINES=[n=>`${n}! Now that's a ninja name.`,n=>`${n}! I like it. Sounds fast.`,n=>`Whoa, ${n}. That name has power.`,n=>`${n}! I've been waiting for you.`,n=>`Hey ${n}! Good to meet you.`];
-// The rules, in the owner's words (2026-11-30), unchanged from the original game.
-const RULES=["Here's the game. Get in your fighting stance. Either side forward is fine.",
-  "You'll jab with your front hand. Snap it out, fist flat, and snap it right back.",
+// The rules, in the owner's words (2026-11-30), changed on 2026-12-02 for Strike-a-Mole: either hand, any strike.
+const RULES=["Here's the game. Get in your fighting stance and face me. Either side forward is fine.",
+  "Strike with either hand. Snap it out, and snap it right back.",
   "Don't lock your elbow all the way straight. That can hurt your elbow.",
-  "Your job is to protect us from the black ninjas. Jab each one before it disappears.",
+  "Your job is to protect us from the black ninjas. Strike each one before it disappears.",
   "A step with your front foot in the correct direction may be needed to reach the target. Do what you have to do to protect Grandma.",
   "But don't hit Grandma!",
   "It gets faster, and faster, and faster. Sooner or later you'll miss one. That's when the game ends.",
@@ -640,6 +666,7 @@ const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost
   head:["Back up a little so I can see your head.","I can't see your head. Take a small step back."],
   belt:["Step back a little. I need to see you down to your belt.","Back up so I can see your belt."],
   far:["Come a step closer, so you can see the screen.","You're a long way back. Take a step toward me."],
+  room:["Step back a little, so there's room above your head.","Take a small step back. I need room above your head."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
 const INPLACE=["That's it! I can see all of you.","Perfect spot! Stay right there.","Right there! I've got you."];
 const START=["Fighting stance, gloves up. Ready…","Get in your stance. Guard up. Ready…","Stance! Gloves up. Here they come. Ready…"];
@@ -690,21 +717,22 @@ async function playGame(id,m){
   for(const t of targets){if(t.state==='in'){t.state='gone';t.goneAt=performance.now()}}
   $('cardH').textContent=gma?'GRANDMA!':'GOT AWAY!';$('cardS').textContent=secs;$('cardN').textContent=G.hits;
   $('cardBest').textContent=best&&session.games>1?'New personal best!':`Personal best: ${session.best} seconds`;$('card').hidden=false;$('doneBtn').hidden=true;
+  setTimeout(()=>{if(id===run&&phase==='over'&&!$('card').hidden)eggMaybe()},1300); // once the results are up; never holds up Play Again
   await say(pick(gma?'og':'om',gma?OVER_GMA:OVER_MISS));alive(id);
   let res=`${secs} seconds, and ${G.hits} ${G.hits===1?'ninja':'ninjas'} stopped.`;if(best&&session.games>1)res+=' That beats your best!';
   await say(res);alive(id);
-  setTimeout(()=>{if(id===run&&phase==='over'&&!$('card').hidden)eggMaybe()},700); // only after the results have settled
 }
 async function enterGame(m){
   const id=++run;mode=m;phase='position';session={games:0,ninjas:0,best:0,gma:0,egg:false};tlog.started=new Date().toISOString();tlog.events=[];tlog.games=[];tlog.sent=false;$('saveBtn').textContent='Save test data';
   targets=[];fx.ink=[];fx.rings=[];G.on=false;det.anchor=null;mirror=1;eggCancel();
   show('train');$('num').textContent='0';$('ninjas').textContent='0';$('best').textContent='BEST 0 SECONDS';stamp('');$('card').hidden=true;
   $('chip').className=m==='demo'?'demo':'';$('chip').innerHTML=m==='demo'?'TEST':'<i></i>LIVE';$('readyBtn').hidden=true;
-  demo.scale=1;demo.hands=null;demo.miss=false;demo.hitGma=false;demo.stopNext=false;
+  demo.scale=.85;demo.hands=null;demo.miss=false;demo.hitGma=false;demo.stopNext=false;
   try{
     stamp('FINDING NINJA…','find');
     say("Face me, and step back into the outline. Far enough that you can't touch the laptop.");
     await waitPlace(id,m);
+    if(!det.room){say(pick('hroom',HELP.room));for(let w=0;w<40&&!det.room;w++){await sleep(100);alive(id)}} // a hint only: never blocks the game
     stamp('LOCKED ON','lock');sfx.lock();phase='ready';
     await say(`${pick('in',INPLACE)} Raise both hands high when you're ready.`);alive(id);
     stamp('BOTH HANDS UP = GO','show');await waitHands(id,m,true);stamp('');sfx.lock();
@@ -732,24 +760,43 @@ async function finish(){
 /* ---------- Opening: Kai whispers over the opening video, then the name and the rules ---------- */
 function unlock(){unlocked=true}
 addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
+// The start screen has no ninja. After the tap the opening plays: the black ninja sneaks in at the door,
+// and Kai whispers as he appears. Between lines Kai keeps moving (a short looping clip of her).
+const WHISPER="He thinks I can't see him.",ASK="Come on. Let's catch him. What's your name?";
+function idle(on){const iv=$('idleVid'),v=$('openVid');iv.hidden=!on;v.hidden=on;if(on){try{iv.play()}catch(e){}}}
 $('startBtn').onclick=async()=>{
   unlocked=true;AC();const id=++run;$('startBtn').hidden=true;
-  const v=$('openVid');v.hidden=false;$('openPoster').hidden=true;try{v.currentTime=0;await v.play()}catch(e){}
-  await sleep(1200);if(id!==run)return;
+  prefetch([WHISPER,ASK]);if(voiceOn())await Promise.race([voiceGet(WHISPER).catch(()=>{}),sleep(2500)]);if(id!==run)return;
+  const v=$('openVid');let played=false;try{v.currentTime=0;await v.play();played=true;idle(false);$('openPoster').hidden=true}catch(e){}
+  const t0=performance.now();
+  await new Promise(res=>{const chk=()=>{if(id!==run||(played?v.currentTime>=.95:performance.now()-t0>900))return res();requestAnimationFrame(chk)};chk()});if(id!==run)return;
   // the line is already written into the opening video once, so no second caption here
-  await say("He thinks I can't see him.",{rate:.85,pitch:1.1,volume:.75});if(id!==run)return;
-  await new Promise(res=>{if(v.ended||v.paused)return res();v.onended=res;setTimeout(res,4500)});if(id!==run)return;
-  $('wCap').hidden=false;
-  await say("Come on. Let's catch him. What's your name?");if(id!==run)return;
-  $('stepName').hidden=false;$('nameIn').focus();
+  await say(WHISPER,{volume:.8});if(id!==run)return;
+  if(played)await new Promise(res=>{if(v.ended||v.paused)return res();v.onended=res;setTimeout(res,4500)});if(id!==run)return;
+  idle(true);$('wCap').hidden=false;
+  await say(ASK);if(id!==run)return;
+  $('stepName').hidden=false;$('nameIn').focus();listenName(id);
 };
+// Saying the name out loud (Chrome's own listening). Typing still works the whole time.
+let recog=null;
+function stopListening(){try{recog&&recog.abort()}catch(e){}recog=null;$('micHint').hidden=true}
+function listenName(id){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||(TEST&&mode==='demo'))return;let tries=0;
+  const go=()=>{if(id!==run||$('stepName').hidden)return stopListening();
+    const r=new SR();recog=r;r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;
+    r.onresult=e=>{const n=cleanName(e.results[0][0].transcript||'');if(n&&id===run&&!$('stepName').hidden){$('nameIn').value=n;note('name said out loud');gotName()}};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')tries=99};
+    r.onend=()=>{if(recog===r&&++tries<5)setTimeout(go,250);else if(recog===r)stopListening()};
+    try{r.start();$('micHint').hidden=false}catch(e){stopListening()}};
+  go();
+}
 function cleanName(s){
   s=s.trim().replace(/^(hi|hello|hey)[,!. ]*/i,'').replace(/^(my name is|my name's|i am|i'm|im|it's|its|call me)\s+/i,'').replace(/[^\p{L}\p{M}' -]/gu,'').trim();
   const w=s.split(/\s+/)[0]||'';return w?w[0].toUpperCase()+w.slice(1):'';
 }
 async function gotName(){
   const n=cleanName($('nameIn').value);if(!n){$('nameIn').focus();return}
-  name=n;const id=++run;$('stepName').hidden=true;$('wCap').hidden=false;$('camRow').hidden=false;sfx.lock();
+  stopListening();name=n;const id=++run;$('stepName').hidden=true;$('wCap').hidden=false;$('camRow').hidden=false;sfx.lock();
   await say(pick('name',NAME_LINES)(name));if(id!==run)return;
   $('stepRules').hidden=false;prefetch(RULES);
   for(const r of RULES){await say(r);if(id!==run)return;await sleep(250);if(id!==run)return}
@@ -765,11 +812,11 @@ $('camBtn').onclick=async()=>{
   catch(e){++run;$('wCap').hidden=false;$('camRow').hidden=false;$('camBtn').classList.add('pulse');say("I can't see through the camera yet. Click the little camera at the top of Chrome, choose Allow, then tap Turn Camera On again.")}
 };
 $('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterGame('demo')};
-if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,readPose,okSpot,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
+if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,readPose,okSpot,freeSpot,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
 $('readyBtn').onclick=()=>readyGo();$('againBtn2').onclick=()=>{eggCancel();readyGo()};
 addEventListener('keydown',e=>{if(e.code==='Space'&&(!$('readyBtn').hidden||!$('card').hidden)){e.preventDefault();eggCancel();readyGo()}});
 $('doneBtn').onclick=finish;$('doneBtn2').onclick=finish;$('saveBtn').onclick=saveTestData;
 $('againBtn').onclick=async()=>{if(mode==='live'){try{await startCamera();enterGame('live')}catch(e){enterGame('demo')}}else enterGame('demo')};
-$('homeBtn').onclick=()=>{++run;hush();phase='welcome';show('welcome');$('startBtn').hidden=true;$('wCap').hidden=false;$('stepName').hidden=false;$('camRow').hidden=false;$('nameIn').value='';say("Hiya, ninja! What's your name?")};
+$('homeBtn').onclick=async()=>{const id=++run;hush();phase='welcome';show('welcome');idle(true);$('startBtn').hidden=true;$('wCap').hidden=false;$('stepName').hidden=false;$('camRow').hidden=false;$('nameIn').value='';await say("Hiya, ninja! What's your name?");if(id===run)listenName(id)};
 })();
 </script>
