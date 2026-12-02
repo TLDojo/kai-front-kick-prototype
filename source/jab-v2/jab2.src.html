@@ -1,0 +1,729 @@
+<title>Dojo Jab-a-Mole V2</title>
+<!-- Jab-a-Mole V2 (test version): the new courtyard look from the owner's build kit (2026-12-02).
+     A copy of source/jab/jab.src.html with a new look. The original game page is not changed.
+     Build: python3 source/jab-v2/build.py  (writes jab-a-mole-v2/index.html; pictures and video sit beside it) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,500;0,700;0,800;0,900;1,900&display=swap">
+<style>
+:root{
+  --red:#D40000; --hot:#ff2a2a; --black:#000; --white:#fff; --gray:#EAEAEA; --deep:#5c0000;
+  --wood:#3b2414; --wood2:#5a3820; --gold:#e8c27a; --teal:#1d4a44; --ink:#141414;
+  --font:"Airbnb Cereal App","Cereal","Figtree","Avenir Next","Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:#000;color:#fff;font-family:var(--font);overflow:hidden}
+#fit{position:fixed;inset:0;overflow:hidden;background:#000}
+#stage{--s:1;position:absolute;left:50%;top:50%;width:1440px;height:900px;transform:translate(-50%,-50%) scale(var(--s));background:#000;overflow:hidden}
+.screen{position:absolute;inset:0}
+button{font-family:inherit;cursor:pointer;border:0}
+button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4px}
+.btn{font-weight:900;font-size:26px;padding:18px 30px;border-radius:16px;background:#fff;color:#000;box-shadow:0 8px 0 #9a9a9a;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translateY(-2px)} .btn:active{transform:translateY(6px);box-shadow:0 2px 0 #9a9a9a}
+.btn.red{background:var(--red);color:#fff;box-shadow:0 8px 0 var(--deep)} .btn.red:active{box-shadow:0 2px 0 var(--deep)}
+.btn.line{background:rgba(0,0,0,.35);color:#fff;box-shadow:inset 0 0 0 4px #fff}
+.link{background:none;color:#fff;font-weight:800;font-size:20px;text-decoration:underline;text-underline-offset:5px;padding:8px 4px;text-shadow:0 2px 6px #000}
+@keyframes blink{50%{opacity:.35}}
+@keyframes slam{0%{scale:3;opacity:0;filter:blur(10px)}70%{scale:.95;opacity:1;filter:none}100%{scale:1}}
+@keyframes glowBtn{0%,100%{box-shadow:0 8px 0 #9a9a9a,0 0 0 0 rgba(255,255,255,.95),0 0 30px 6px rgba(255,255,255,.5)}50%{box-shadow:0 8px 0 #9a9a9a,0 0 0 20px rgba(255,255,255,0),0 0 60px 18px rgba(255,255,255,.75)}}
+@keyframes pulse{0%,100%{box-shadow:0 8px 0 var(--deep),0 0 0 0 rgba(255,255,255,.9)}50%{box-shadow:0 8px 0 var(--deep),0 0 0 22px rgba(255,255,255,0)}}
+/* Title plate (logo + game name), top left, as in the kit's gameplay picture */
+.plate{position:absolute;left:28px;top:22px;display:flex;align-items:center;gap:18px;padding:10px 26px 10px 12px;background:linear-gradient(#4a2c17,#2c190c);border:3px solid var(--gold);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.55);z-index:5}
+.plate img{height:44px;width:auto;display:block;background:#fff;border-radius:8px;padding:4px 10px}
+.plate b{font-weight:900;font-style:italic;font-size:30px;letter-spacing:.01em;color:#fff;white-space:nowrap}
+#fsBtn{position:absolute;right:28px;top:30px;font-size:18px;padding:12px 20px;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;box-shadow:inset 0 0 0 3px #fff;font-weight:900;z-index:6}
+.testnote{position:absolute;left:30px;bottom:16px;font-size:14px;font-weight:800;letter-spacing:.14em;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;z-index:5}
+
+/* ---------- Opening ---------- */
+#openVid,#openPoster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.bubble{position:absolute;left:44px;top:470px;width:640px;min-height:110px;box-sizing:border-box;background:#fff;color:#000;border:5px solid #000;border-radius:26px;padding:16px 24px 18px;font-size:30px;font-weight:800;line-height:1.2;box-shadow:10px 10px 0 var(--red);margin:0;animation:slam .4s cubic-bezier(.2,1.4,.3,1) both;z-index:4}
+.bubble::before{content:"MASTER KAI";display:block;font-size:14px;letter-spacing:.16em;color:var(--red);font-weight:900;margin-bottom:4px}
+.step{position:absolute;left:44px;top:670px;display:flex;gap:16px;align-items:center;z-index:4}
+#nameIn{font:inherit;font-weight:900;font-size:32px;padding:16px 20px;border:5px solid #fff;border-radius:16px;width:370px;background:rgba(0,0,0,.8);color:#fff}
+#nameIn::placeholder{color:#aaa}
+#startBtn{position:absolute;left:50%;top:640px;translate:-50% 0;font-size:34px;padding:22px 40px;display:inline-flex;gap:16px;align-items:center;animation:glowBtn 1.1s ease-in-out infinite;z-index:4}
+#startBtn svg{width:40px;height:40px;display:block}
+.cam-row{position:absolute;left:44px;top:780px;display:flex;gap:22px;align-items:center;z-index:4}
+#camBtn{font-size:30px;padding:22px 34px;display:inline-flex;gap:14px;align-items:center}
+#camBtn i{width:18px;height:18px;border-radius:50%;background:#fff;display:block}
+#camBtn.pulse{animation:pulse 1.1s ease-in-out infinite}
+
+/* ---------- Game: the courtyard ---------- */
+#court{position:absolute;inset:0;background:url(courtyard.webp) center/cover no-repeat}
+.lantern{position:absolute;width:230px;height:230px;margin:-115px 0 0 -115px;border-radius:50%;background:radial-gradient(circle,rgba(255,196,110,.42) 0,rgba(255,170,70,.15) 40%,rgba(255,150,50,0) 70%);mix-blend-mode:screen;animation:flick 2.6s ease-in-out infinite;pointer-events:none}
+.lantern.b{animation-delay:-1.1s;animation-duration:3.1s}
+@keyframes flick{0%,100%{opacity:.85;scale:1}30%{opacity:1;scale:1.04}55%{opacity:.75;scale:.98}80%{opacity:.95;scale:1.02}}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:1;transition:opacity .8s}
+#shade{position:absolute;inset:0;background:rgba(0,0,0,.25);transition:opacity .8s;pointer-events:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#shake{position:absolute;inset:0}
+#shake.s1{animation:shake .22s linear}#shake.s2{animation:shake2 .38s linear}
+@keyframes shake{25%{translate:-5px 3px}50%{translate:5px -3px}75%{translate:-3px 2px}}
+@keyframes shake2{15%{translate:-14px 8px}30%{translate:13px -9px}45%{translate:-10px 6px}60%{translate:8px -5px}80%{translate:-4px 2px}}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0}
+#flash.w{animation:flashW .9s ease-out}
+@keyframes flashW{0%{opacity:1;box-shadow:inset 0 0 160px 60px rgba(255,255,255,.9)}100%{opacity:0}}
+/* small scoreboard, top right */
+.board{position:absolute;right:28px;top:22px;display:grid;grid-template-columns:1fr 1fr;width:300px;background:linear-gradient(#3e2514,#24140a);border:3px solid var(--gold);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.55);z-index:5}
+.board div{text-align:center;padding:8px 0 6px}
+.board div+div{border-left:2px solid rgba(232,194,122,.45)}
+.board small{display:block;font-size:14px;font-weight:900;letter-spacing:.18em;color:var(--gold)}
+.board span{display:block;font-size:52px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+#best{position:absolute;right:28px;top:128px;width:300px;text-align:center;font-size:14px;font-weight:900;letter-spacing:.16em;color:#fff;text-shadow:0 2px 4px #000;z-index:5}
+#chip{position:absolute;left:460px;top:38px;font-size:15px;font-weight:900;letter-spacing:.16em;padding:7px 14px;border:3px solid #fff;border-radius:99px;background:rgba(0,0,0,.45);z-index:5}
+#chip.demo{background:#fff;color:#000}
+#chip i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--hot);margin-right:8px;animation:blink 1s steps(2) infinite}
+.stamp{position:absolute;left:50%;top:150px;translate:-50% 0;font-weight:900;font-style:italic;font-size:44px;letter-spacing:.04em;padding:6px 26px;background:#000;color:#fff;border:4px solid #fff;transform:skewX(-10deg);white-space:nowrap;opacity:0;pointer-events:none;z-index:5}
+.stamp.find{opacity:1;animation:blink .8s ease-in-out infinite}
+.stamp.show{opacity:1;background:var(--red)}
+.stamp.lock{opacity:1;background:var(--red);animation:slam .4s cubic-bezier(.2,1.5,.3,1) both,fadeOut .5s ease-in 1.4s forwards}
+@keyframes fadeOut{to{opacity:0}}
+#go{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:200px;font-weight:900;font-style:italic;color:#fff;text-shadow:0 8px 0 var(--red),0 0 40px #000;opacity:0;pointer-events:none;z-index:5}
+#go.on{animation:goPop 1s ease-out}
+@keyframes goPop{0%{opacity:0;scale:.3}20%{opacity:1;scale:1.15}60%{opacity:1;scale:1}100%{opacity:0;scale:1.3}}
+/* Kai's words while playing: a small caption at the bottom, only while she speaks */
+.coach{position:absolute;left:50%;bottom:22px;translate:-50% 0;display:flex;align-items:center;gap:14px;max-width:860px;background:rgba(255,255,255,.95);color:#000;border-radius:60px 20px 20px 60px;padding:6px 26px 6px 6px;box-shadow:0 6px 20px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;z-index:5}
+.coach.talking,.coach.hold{opacity:1}
+.coach img{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--gray);box-shadow:0 0 0 4px var(--red)}
+.coach.talking img{animation:bob .4s ease-in-out infinite}
+@keyframes bob{0%,100%{translate:0 0;rotate:-3deg}50%{translate:0 -5px;rotate:4deg}}
+.coach strong{display:block;font-size:12px;letter-spacing:.16em;color:var(--red);font-weight:900}
+#cap{font-weight:800;font-size:24px;line-height:1.15;margin:0}
+.rbtns{position:absolute;right:28px;bottom:22px;display:flex;flex-direction:column;gap:12px;width:230px;z-index:5}
+.rbtns .btn{width:100%;box-sizing:border-box;font-size:22px;padding:14px 20px}
+/* outcome card (the Play Again screen) */
+#card{position:absolute;left:50%;top:50%;translate:-50% -50%;width:560px;box-sizing:border-box;padding:26px 34px 30px;text-align:center;background:linear-gradient(#4a2c17,#24140a);border:4px solid var(--gold);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.7);z-index:6;animation:slam .45s cubic-bezier(.2,1.4,.3,1) both}
+#card h2{margin:0;font-size:56px;font-weight:900;font-style:italic;color:#fff;text-shadow:0 4px 0 var(--red)}
+#card .nums{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 6px}
+#card .nums small{display:block;font-size:14px;font-weight:900;letter-spacing:.18em;color:var(--gold)}
+#card .nums span{display:block;font-size:72px;font-weight:900;line-height:1;color:#fff}
+#card p{margin:6px 0 18px;font-size:22px;font-weight:800;color:#fff}
+#card .row{display:flex;gap:14px;justify-content:center}
+#card .row .btn{font-size:24px}
+#card .hint{margin:14px 0 0;font-size:15px;font-weight:800;letter-spacing:.08em;color:var(--gold)}
+
+/* ---------- Finish ---------- */
+#finish .court{position:absolute;inset:0;background:url(courtyard.webp) center/cover;filter:brightness(.45)}
+#finish img.k{position:absolute;left:150px;top:40px;height:840px;width:auto;filter:drop-shadow(0 16px 0 rgba(0,0,0,.35))}
+#finish h2{position:absolute;left:700px;top:210px;margin:0;font-weight:900;font-style:italic;font-size:128px;line-height:.86;text-transform:uppercase;letter-spacing:-.03em;transform:skewX(-6deg);animation:slam .5s cubic-bezier(.2,1.4,.3,1) both;text-shadow:0 6px 0 #000}
+#finish h2 b{color:var(--hot);display:block}
+#recap{position:absolute;left:700px;top:470px;width:660px;font-size:34px;font-weight:800;line-height:1.2;margin:0;text-shadow:0 2px 6px #000}
+#finish .step{left:700px;top:700px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+</style>
+
+<div id="fit"><div id="stage">
+
+<section class="screen" id="welcome">
+  <img id="openPoster" src="opening-poster.jpg" alt="">
+  <video id="openVid" src="opening.mp4" poster="opening-poster.jpg" playsinline muted preload="auto" hidden></video>
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <button id="fsBtn">Full screen</button>
+  <button class="btn" id="startBtn"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 14h8l10-9v30l-10-9H4z" fill="#000"/><path d="M27 12c4 4 4 12 0 16M31 7c7 7 7 19 0 26" fill="none" stroke="#D40000" stroke-width="3.5" stroke-linecap="round"/></svg>Tap to hear Kai</button>
+  <p class="bubble" id="wCap" aria-live="polite" hidden></p>
+  <div class="step" id="stepName" hidden>
+    <input id="nameIn" type="text" autocomplete="off" maxlength="40" placeholder="Type your name" aria-label="Your name">
+    <button class="btn" id="nameBtn">That's me!</button>
+  </div>
+  <div class="step" id="stepRules" hidden><button class="link" id="rulesSkip">Skip the rules</button></div>
+  <div class="cam-row" id="camRow" hidden>
+    <button class="btn red" id="camBtn"><i></i>Turn Camera On</button>
+    <button class="link" id="demoBtn" hidden>Builder's test: sample movement</button>
+  </div>
+  <div class="testnote">TEST VERSION · JAB-A-MOLE V2</div>
+</section>
+
+<section class="screen" id="train" hidden>
+  <div id="shake">
+    <div id="court"></div>
+    <div class="lantern" style="left:234px;top:292px"></div><div class="lantern b" style="left:1314px;top:292px"></div>
+    <video id="vid" playsinline muted></video>
+    <div id="shade"></div>
+    <canvas id="cv" width="1440" height="900"></canvas>
+    <div id="flash"></div>
+  </div>
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <span id="chip"><i></i>LIVE</span>
+  <div class="board"><div><small>SECONDS</small><span id="num">0</span></div><div><small>NINJAS</small><span id="ninjas">0</span></div></div>
+  <div id="best">BEST 0 SECONDS</div>
+  <div class="stamp" id="stamp"></div>
+  <div id="go">GO!</div>
+  <div class="coach" id="coach"><img src="__KAI_HEAD__" alt="Master Kai"><div><strong>MASTER KAI</strong><p id="cap" aria-live="polite"></p></div></div>
+  <div class="rbtns"><button class="btn red" id="readyBtn" hidden>Play!</button><button class="btn line" id="doneBtn">I'm done</button></div>
+  <div id="card" hidden>
+    <h2 id="cardH">GOT AWAY!</h2>
+    <div class="nums"><div><small>SECONDS</small><span id="cardS">0</span></div><div><small>NINJAS STOPPED</small><span id="cardN">0</span></div></div>
+    <p id="cardBest"></p>
+    <div class="row"><button class="btn red" id="againBtn2">Play again</button><button class="btn line" id="doneBtn2">I'm done</button></div>
+    <div class="hint">OR RAISE BOTH HANDS TO PLAY AGAIN</div>
+  </div>
+</section>
+
+<section class="screen" id="finish" hidden>
+  <div class="court"></div>
+  <img class="k" src="kai-curious.webp" alt="Master Kai">
+  <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>JAB-A-MOLE</b></div>
+  <h2>Great <b>work.</b></h2>
+  <p id="recap"></p>
+  <div class="step"><button class="btn red" id="againBtn">Play again</button><button class="btn line" id="homeBtn">Back to start</button><button class="link" id="saveBtn">Save test data</button></div>
+</section>
+</div></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms)), R=(a,b)=>a+Math.random()*(b-a);
+const TEST=location.hash.includes('test'), FORCE_EGG=location.hash.includes('egg'); // builder's test only
+// ---------- The game's numbers: the same as the original Jab-a-Mole ----------
+const LIFE0=2.8, LIFE_K=.93, LIFE_MIN=.7, FIRST_LIFE=1.5; // seconds a ninja stays; the first one gets a generous opening beat (x1.5)
+const GAP0=.55, GAP_MIN=.2;
+const MOVE_AT=6, ALL_MOVE_AT=12;
+const GMA_FROM=3, GMA_CHANCE=.25, GMA_WITH_AT=10;
+const SNAP=.22;      // a hit needs the fist to have moved this far (torso lengths) in 0.3 s: a jab, never a resting glove
+const RAD=.5;        // target size (torso lengths)
+const EGG_CHANCE=.08;// the time-card gag: 8% of Play Again screens after the second round, once a session
+let name='ninja', mode=null, run=0, unlocked=false, stream=null, landmarker=null, lmFail=false;
+let phase='welcome'; // welcome | position | ready | play | over | finish
+const W=1440,H=900;
+
+function fit(){$('stage').style.setProperty('--s',Math.min(innerWidth/W,innerHeight/H))}
+addEventListener('resize',fit);fit();
+
+/* ---------- Voice (Kai alone speaks, one line at a time) ---------- */
+let voice=null;
+function pickVoice(){
+  const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
+  for(const w of ['Samantha','Google US English','Ava','Allison','Susan','Jenny','Aria','Zira','Karen','Moira']){const v=vs.find(v=>v.name.includes(w)&&v.lang.startsWith('en'));if(v){voice=v;return}}
+  voice=vs.find(v=>v.lang.startsWith('en'))||null;
+}
+if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+let typer=0;
+function caption(t){clearInterval(typer);let i=0;const step=()=>{i=Math.min(t.length,i+2);const s=t.slice(0,i);$('wCap').textContent=s;$('cap').textContent=s;if(i>=t.length)clearInterval(typer)};step();typer=setInterval(step,22)}
+let talkN=0;
+function talking(on){talkN=Math.max(0,talkN+(on?1:-1));$('coach').classList.toggle('talking',talkN>0);duck(talkN>0)}
+const STORE={url:'https://jokqvpprmrustdqxsqej.supabase.co',key:'sb_publishable_9b6Z-n7u-0FiHodINkDIAg_VXO9WT-_'};
+const tlog={started:null,events:[],games:[],sent:false};
+let session={games:0,ninjas:0,best:0,gma:0,egg:false};
+function row(extra){return {look:'JAB2',child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.ninjas,video_size:[$('vid').videoWidth,$('vid').videoHeight],
+  settings:Object.assign({game:'jab-a-mole',version:2,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped,games:session.games,best:session.best,egg:session.egg,LIFE0,LIFE_K,LIFE_MIN,SNAP,RAD},extra||{}),events:tlog.events,kicks:tlog.games}}
+addEventListener('pagehide',()=>{
+  if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;
+  try{fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',keepalive:true,headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},
+    body:JSON.stringify(Object.assign(row({unfinished:true,phase}),{events:tlog.events.slice(-45),kicks:tlog.games.slice(-3)}))})}catch(e){}
+});
+async function sendTestData(){ // builder's tests never go to the store
+  if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;$('saveBtn').textContent='Sending test data…';
+  try{const r=await fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row())});
+    if(!r.ok)throw new Error(r.status);$('saveBtn').textContent='Test data sent ✓'}
+  catch(e){tlog.sent=false;$('saveBtn').textContent='Could not send. Tap to save test data as a file'}
+}
+const pts=lm=>lm?lm.map(p=>[+p.x.toFixed(4),+p.y.toFixed(4),+((p.visibility??1)).toFixed(2)]):null;
+const flags=()=>({phase,tracker:TRACK.kind,fps:TRACK.fps,inView:det.inView,head:det.head,feet:det.feet,close:det.close,far:det.far});
+function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performance.now()),said:text,flags:flags(),pose:pts(live)})}
+function note(text,extra){tlog.events.push(Object.assign({t:Math.round(performance.now()),note:text},extra||{}));if(TEST)console.log('NOTE',text)}
+function saveTestData(){
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');
+  const out=Object.assign({what:'Kai Jab-a-Mole V2 test data: joint positions and game events only, no picture or video',saved:d.toISOString()},row());
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
+  a.download=`kai-jab2-${name}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;document.body.appendChild(a);a.click();a.remove();
+  $('saveBtn').textContent='Saved to Downloads';
+}
+// one playback queue: a new line waits for the one before it
+let sayQ=Promise.resolve();
+function say(text,o={}){
+  text=text.replace(/^([a-z])/,c=>c.toUpperCase());
+  const p=sayQ.then(()=>speak(text,o));sayQ=p.catch(()=>{});return p;
+}
+function speak(text,o){
+  caption(text);logSay(text);if(TEST)console.log('SAY',text);
+  return new Promise(res=>{
+    let done=false;const fin=()=>{if(done)return;done=true;talking(false);res()};
+    talking(true);
+    const fast=TEST&&mode==='demo';
+    if(!unlocked||!window.speechSynthesis||fast){setTimeout(fin,fast?120+text.length*6:350+text.length*38);return}
+    try{const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.rate=o.rate||1.15;u.pitch=o.pitch||1.25;u.volume=o.volume??1;u.onend=fin;u.onerror=fin;
+      speechSynthesis.speak(u);setTimeout(fin,1500+text.length*90)}catch(e){setTimeout(fin,350+text.length*38)}
+  });
+}
+function hush(){try{speechSynthesis.cancel()}catch(e){}sayQ=Promise.resolve()}
+
+/* ---------- Sound effects (kept apart from Kai's voice) ---------- */
+let actx=null,fxBus=null,beatBus=null;
+const AC=()=>{if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();fxBus=actx.createGain();fxBus.connect(actx.destination);beatBus=actx.createGain();beatBus.gain.value=.5;beatBus.connect(actx.destination)}return actx};
+function tone(f,d,when=0,type='triangle',g=.07,f2,bus){
+  try{const c=AC(),o=c.createOscillator(),a=c.createGain(),t=c.currentTime+when;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+    a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(a).connect(bus||fxBus);o.start(t);o.stop(t+d)}catch(e){}
+}
+function noise(d,freq,g=.25,when=0,bus,q=1,f2){
+  try{const c=AC(),b=c.createBuffer(1,Math.max(1,c.sampleRate*d),c.sampleRate),ch=b.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);
+    const s=c.createBufferSource(),f=c.createBiquadFilter(),a=c.createGain(),t=c.currentTime+when;s.buffer=b;f.type='bandpass';f.frequency.setValueAtTime(freq,t);f.Q.value=q;if(f2)f.frequency.exponentialRampToValueAtTime(f2,t+d);
+    a.gain.value=g;s.connect(f).connect(a).connect(bus||fxBus);s.start(t)}catch(e){}
+}
+const sfx={
+  tap(){const k=Math.floor(Math.random()*4),f=[820,960,720,1080][k];noise(.05,[2400,2000,2800,1800][k],.5,0,null,4);tone(f,.09,0,'triangle',.16,f*.8);tone(f*2.4,.04,0,'sine',.05)}, // short wooden taps
+  whoosh(){noise(.6,2200,.35,0,null,1.2,300)},                                       // a ninja retreats
+  chime(){tone(1046,.25,0,'sine',.05);tone(1318,.35,.09,'sine',.05)},              // Grandma cleared safely
+  clink(){tone(2637,.12,0,'sine',.07);tone(3136,.18,.05,'sine',.06);tone(3951,.1,.1,'sine',.04)}, // Grandma's glasses
+  pop(){tone(260,.09,0,'square',.04,520);noise(.06,3000,.06)},
+  granny(){tone(784,.12,0,'sine',.05);tone(988,.18,.1,'sine',.05)},
+  lock(){tone(440,.1);tone(660,.1,.1);tone(880,.25,.2)},
+  ready(){tone(520,.08,0,'square',.04)},
+  kachunk(){noise(.08,900,.5,0,null,2);tone(110,.18,0,'sine',.35,60);noise(.05,2500,.25,.07,null,3)}, // the stamp
+  hatch(){noise(.12,600,.2,0,null,2);tone(180,.1,0,'triangle',.06,140)},
+  sad(){tone(392,.3,0,'sawtooth',.04);tone(370,.3,.32,'sawtooth',.04);tone(349,.3,.64,'sawtooth',.04);tone(330,.7,.96,'sawtooth',.04,300)}};
+// a soft drum rhythm while playing; it ducks under Kai and stops dead when Grandma is hit
+let beatT=null,beatN=0;
+function beatStart(){beatStop();AC();const step=()=>{const lvl=level(),ms=60000/(92+lvl*7)/2;
+  if(beatN%4===0)tone(85,.22,0,'sine',.4,55,beatBus);else if(beatN%2===0)tone(140,.12,0,'sine',.18,90,beatBus);else noise(.03,5000,.05,0,beatBus,2);
+  beatN++;beatT=setTimeout(step,ms)};step()}
+function beatStop(){clearTimeout(beatT);beatT=null;beatN=0}
+function duck(on){try{if(beatBus)beatBus.gain.setTargetAtTime(on?.15:.5,actx.currentTime,.08)}catch(e){}}
+
+function show(id){for(const s of ['welcome','train','finish'])$(s).hidden=s!==id}
+const alive=id=>{if(id!==run)throw 'stop'};
+
+/* ---------- One transform for everything: camera point -> stage point ----------
+   The camera picture covers the 1440x900 stage (cropped at the sides) and is shown as a mirror.
+   Targets, gloves and hit tests all use the same numbers, so a glove's knuckle pad lands where the hit is tested. */
+const ASP=16/9;
+function cover(){const v=$('vid'),vw=mode==='demo'?1280:(v.videoWidth||1280),vh=mode==='demo'?720:(v.videoHeight||720),s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s;return{dw,dh,ox:(W-dw)/2,oy:(H-dh)/2}}
+function toStage(x,y){const c=cover();return{X:c.ox+(mode==='demo'?x:1-x)*c.dw,Y:c.oy+y*c.dh}}
+function visibleX(){const c=cover();return -c.ox/c.dw} // how much of each side of the camera picture is cut off on the stage
+
+/* ---------- Builder's test figure (#test only) ---------- */
+const FLOOR=.93,demo={scale:1,punch:null,hands:null,miss:false,hitGma:false};
+function figure(now){
+  const s=demo.scale,P=(x,y)=>({x:.5+x*s/ASP,y:FLOOR-y*s,visibility:1});
+  const lm=[];for(let i=0;i<33;i++)lm.push({x:.5,y:.5,visibility:0});
+  const bob=Math.sin(now/300)*.004;
+  lm[0]=P(0,.75+bob);lm[2]=P(.02,.77+bob);lm[5]=P(-.02,.77+bob);lm[7]=P(.05,.76+bob);lm[8]=P(-.05,.76+bob);
+  lm[11]=P(.1,.63);lm[12]=P(-.1,.63);lm[23]=P(.06,.4);lm[24]=P(-.06,.4);lm[25]=P(.07,.2);lm[26]=P(-.07,.2);lm[27]=P(.08,.01);lm[28]=P(-.08,.01);
+  lm[29]=P(.08,0);lm[30]=P(-.08,0);lm[31]=P(.1,0);lm[32]=P(-.1,0);
+  let L=P(.05,.69),Rr=P(-.05,.69);
+  if(demo.hands==='both'){L=P(.12,.92);Rr=P(-.12,.92)}else if(demo.hands==='one'){L=P(.12,.92)}
+  const p=demo.punch;
+  if(p){const u=(now-p.t0)/p.dur;if(u>=1)demo.punch=null;else if(u>=0){const k=u<.4?u/.4:u<.55?1:1-(u-.55)/.45;
+    const from=p.hand==='L'?L:Rr,to={x:from.x+(p.x-from.x)*k,y:from.y+(p.y-from.y)*k,visibility:1};if(p.hand==='L')L=to;else Rr=to}}
+  lm[15]=L;lm[19]=L;lm[17]=L;lm[16]=Rr;lm[20]=Rr;lm[18]=Rr;lm[13]=P(.16,.52);lm[14]=P(-.16,.52);
+  return lm;
+}
+function demoJab(t,delay){const hand=t.x>.5?'L':'R';demo.punch={hand,x:t.x,y:t.y,t0:performance.now()+delay,dur:420}}
+const LINKS=[[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];
+function drawStick(ctx,lm,alpha){ // the test figure stands in for the camera picture
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#161616';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#EAEAEA';ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=34;
+  for(const [i,j] of LINKS){const a=toStage(lm[i].x,lm[i].y),b=toStage(lm[j].x,lm[j].y);ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke()}
+  const n=toStage(lm[0].x,lm[0].y);ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(n.X,n.Y,52,0,7);ctx.fill();
+  ctx.font='900 28px sans-serif';ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('BUILDER TEST: sample movement, not a real child',40,880);ctx.restore();
+}
+function drawWire(ctx,lm,alpha){
+  if(alpha<.02)return;ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineWidth=4;
+  for(const [i,j] of LINKS){const A=lm[i],B=lm[j];if((A.visibility??1)<.4||(B.visibility??1)<.4)continue;const a=toStage(A.x,A.y),b=toStage(B.x,B.y);
+    ctx.strokeStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke()}
+  for(const i of [0,11,12,13,14,23,24,25,26,27,28]){const p=lm[i];if((p.visibility??1)<.4)continue;const q=toStage(p.x,p.y);
+    ctx.beginPath();ctx.arc(q.X,q.Y,8,0,7);ctx.fillStyle='#D40000';ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.stroke()}
+  ctx.restore();
+}
+
+/* ---------- Body reader (unchanged from the original game) ---------- */
+const det={present:false,inView:false,head:false,feet:false,close:false,far:false,off:false,T:.2,anchor:null,handPts:[],hist:{L:[],R:[]},bothSince:0,oneSince:0};
+function readPose(lm,asp){
+  const P=i=>({x:lm[i].x,y:lm[i].y,v:lm[i].visibility??1}), D=(a,b)=>Math.hypot((a.x-b.x)*asp,a.y-b.y);
+  const sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hp={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2},T=D(sh,hp);if(T<.03)return;
+  const nose=P(0),aL=P(27),aR=P(28);
+  det.present=true;det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;
+  const tall=Math.max(aL.y,aR.y)-nose.y,vx=visibleX();
+  det.close=!det.feet&&det.head&&T>.24;
+  det.far=det.inView&&tall<.38;
+  det.off=sh.x<vx+.17||sh.x>1-vx-.17;
+  const k=det.anchor?.25:1;det.anchor=det.anchor?{x:det.anchor.x+(sh.x-det.anchor.x)*k,y:det.anchor.y+(sh.y-det.anchor.y)*k}:{x:sh.x,y:sh.y};det.T=det.T+(T-det.T)*k;det.asp=asp;
+  const now=performance.now();det.handPts=[];
+  for(const [side,w,ix] of [['L',15,19],['R',16,20]]){const Wp=P(w),I=P(ix);if(Wp.v<.35)continue;
+    const p=I.v>.35?{x:(Wp.x+I.x)/2,y:(Wp.y+I.y)/2}:{x:Wp.x,y:Wp.y};p.side=side;det.handPts.push(p);
+    const h=det.hist[side];h.push({t:now,x:p.x,y:p.y});while(h.length&&now-h[0].t>300)h.shift()}
+  const hi=p=>p.v>.4&&p.y<nose.y-.25*T, wL=P(15), wR=P(16);
+  const both=hi(wL)&&hi(wR), one=!both&&(hi(wL)||hi(wR));
+  det.bothSince=both?(det.bothSince||now):0;det.oneSince=one?(det.oneSince||now):0;
+}
+function snapped(side){const h=det.hist[side];if(h.length<2)return false;const a=h[h.length-1];let m=0;for(const b of h)m=Math.max(m,Math.hypot((a.x-b.x)*det.asp,a.y-b.y));return m>=SNAP*det.T}
+
+/* ---------- Targets (same placement rules as the original) ---------- */
+let targets=[],fx={ink:[],rings:[],leaves:[]};
+function tPos(t){const T=det.T,a=det.anchor||{x:.5,y:.4},asp=det.asp||ASP;return{x:a.x+t.dx*T/asp,y:a.y+t.dy*T,r:Math.max(.06,RAD*T)}}
+const SH_W=.45, REACH_MIN=.7, REACH_MAX=1.3, HEAD_DY=-.55;
+function okSpot(dx,dy){
+  const reach=Math.min(Math.hypot(dx-SH_W,dy),Math.hypot(dx+SH_W,dy));
+  if(reach<REACH_MIN||reach>REACH_MAX)return false;
+  if(Math.hypot(dx,dy-HEAD_DY)<RAD+.5)return false;
+  if(Math.abs(dx)<RAD+.35&&dy>-.3)return false;
+  const p=tPos({dx,dy}),asp=det.asp||ASP,vx=visibleX();
+  return p.x>vx+p.r/asp+.02&&p.x<1-vx-p.r/asp-.02&&p.y>p.r+.13&&p.y<.96-p.r; // inside the stage, clear of the scoreboard
+}
+// doorSide: the first ninja comes from the doorway side (the left of the screen) when it can be reached there
+function freeSpot(avoid,doorSide){
+  const asp=det.asp||ASP;
+  for(let i=0;i<120;i++){
+    let side=Math.random()<.5?-1:1;if(doorSide&&i<80)side=mode==='demo'?-1:1; // screen left is camera right in the mirror
+    const a=R(-Math.PI*.95,Math.PI*.3),d=R(REACH_MIN+.05,REACH_MAX-.05);
+    const dx=side*(SH_W+Math.cos(a)*d),dy=Math.sin(a)*d;
+    if(!okSpot(dx,dy))continue;
+    const p=tPos({dx,dy}),r=p.r;
+    if((det.handPts||[]).some(h=>Math.hypot((h.x-p.x)*asp,h.y-p.y)<r*1.9))continue;
+    if(avoid.some(o=>o.state==='in'&&(()=>{const q=tPos(o);return Math.hypot((q.x-p.x)*asp,q.y-p.y)<(q.r+r)*1.3})()))continue;
+    return {dx,dy}}
+  return {dx:(Math.random()<.5?-1:1)*1.4,dy:-.5};
+}
+function spawn(kind,life,moving,speed,doorSide){
+  const t=Object.assign(freeSpot(targets,doorSide),{kind,life,born:G.t,state:'in',moving,vx:0,vy:0,id:++G.spawned});
+  if(moving){const a=R(0,6.28);t.vx=Math.cos(a)*speed;t.vy=Math.sin(a)*speed}
+  const p=tPos(t),asp=det.asp||ASP,inside=s=>(det.handPts||[]).some(h=>h.side===s&&Math.hypot((h.x-p.x)*asp,h.y-p.y)<p.r*1.15);
+  t.out={L:!inside('L'),R:!inside('R')};      // a glove already resting where a target appears can't score it
+  targets.push(t);const s=toStage(p.x,p.y);fx.rings.push({X:s.X,Y:s.Y,t0:performance.now(),max:p.r*cover().dh*2.2,col:kind==='gma'?'#ffb6d5':'#e8c27a'});
+  if(kind==='gma')sfx.granny();else sfx.pop();
+  if(mode==='demo'&&kind==='ninja'&&!demo.miss)demoJab(p,Math.min(2000,250+45*G.hits));
+  if(mode==='demo'&&kind==='gma'&&demo.hitGma)demoJab(p,300);
+  return t;
+}
+function moveTargets(dt){
+  for(const t of targets){if(!t.moving||t.state!=='in')continue;
+    const nx=t.dx+t.vx*dt,ny=t.dy+t.vy*dt;
+    if(okSpot(nx,ny)){t.dx=nx;t.dy=ny}else{const sp=Math.hypot(t.vx,t.vy),a=R(0,6.28);t.vx=Math.cos(a)*sp;t.vy=Math.sin(a)*sp}}
+}
+function checkHits(){
+  const asp=det.asp||ASP;
+  for(const t of targets){if(t.state!=='in')continue;const p=tPos(t);
+    for(const s of ['L','R']){const h=(det.handPts||[]).find(q=>q.side===s);
+      const inside=!!h&&Math.hypot((h.x-p.x)*asp,h.y-p.y)<p.r*1.15;
+      if(inside&&t.out[s]&&snapped(s)){t.state='hit';t.hand=s;t.hitT=G.t;return t}
+      t.out[s]=!inside}}
+  return null;
+}
+
+/* ---------- Art ---------- */
+const IMG=src=>{const i=new Image();i.src=src;return i};
+const ART={ninja:IMG('jab-ninja.webp'),gma:IMG('jab-grandma.webp'),gL:IMG('glove-left.webp'),gR:IMG('glove-right.webp')};
+const ok=i=>i.complete&&i.naturalWidth;
+function drawNinja(ctx,X,Y,Rd,t,now,left){ // the owner's ninja in a round wall medallion, with an expiry ring
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=Rd*.3;ctx.shadowOffsetY=Rd*.08;
+  ctx.fillStyle='#163c37';ctx.beginPath();ctx.arc(X,Y,Rd,0,7);ctx.fill();ctx.restore();
+  ctx.save();ctx.beginPath();ctx.arc(X,Y,Rd*.97,0,7);ctx.clip();if(ok(ART.ninja)){const S=Rd*2.35;ctx.drawImage(ART.ninja,X-S/2,Y-S/2+Rd*.12,S,S)}ctx.restore();
+  ctx.lineWidth=Rd*.1;ctx.strokeStyle='#c9a25a';ctx.beginPath();ctx.arc(X,Y,Rd,0,7);ctx.stroke();
+  ctx.lineWidth=Rd*.03;ctx.strokeStyle='#5a3a1a';ctx.beginPath();ctx.arc(X,Y,Rd*1.05,0,7);ctx.stroke();
+  if(left!=null){ctx.lineWidth=Math.max(7,Rd*.13);ctx.lineCap='round';ctx.strokeStyle=left<.35?'#ff3b2f':'#ffe08a';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(X,Y,Rd*1.22,-Math.PI/2,-Math.PI/2+left*Math.PI*2);ctx.stroke();ctx.shadowBlur=0}
+}
+function drawGrandma(ctx,X,Y,Rd,t,now,dizzy,left){ // the owner's Grandma in an arched window
+  const w=Rd*1.9,h=Rd*2.2,x0=X-w/2,y0=Y-h*.48,arch=()=>{ctx.beginPath();ctx.moveTo(x0,y0+h);ctx.lineTo(x0,y0+w/2);ctx.arc(X,y0+w/2,w/2,Math.PI,0);ctx.lineTo(x0+w,y0+h);ctx.closePath()};
+  ctx.save();ctx.translate(X,Y);ctx.rotate(dizzy?Math.sin(now/60)*.12:0);ctx.translate(-X,-Y);
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=Rd*.3;arch();ctx.fillStyle='#10302c';ctx.fill();ctx.restore();
+  ctx.save();arch();ctx.clip();if(ok(ART.gma)){const S=Rd*2.2;ctx.drawImage(ART.gma,X-S/2,y0+h-S*.98,S,S)}ctx.restore();
+  arch();ctx.lineWidth=Rd*.12;ctx.strokeStyle='#6b3b1f';ctx.stroke();ctx.lineWidth=Rd*.035;ctx.strokeStyle='#c9a25a';ctx.stroke();
+  ctx.fillStyle='#6b3b1f';ctx.fillRect(x0-Rd*.12,y0+h-Rd*.05,w+Rd*.24,Rd*.14);
+  if(left!=null){ctx.lineWidth=Math.max(5,Rd*.08);ctx.lineCap='round';ctx.strokeStyle='rgba(255,182,213,.95)';ctx.beginPath();ctx.moveTo(x0,y0+h+Rd*.22);ctx.lineTo(x0+w*left,y0+h+Rd*.22);ctx.stroke()}
+  if(dizzy){ctx.fillStyle='#ffd400';ctx.strokeStyle='#000';ctx.lineWidth=2;
+    for(let i=0;i<4;i++){const a=now/250+i*Math.PI/2,x=X+Math.cos(a)*Rd*.9,y=y0-Rd*.1+Math.sin(a)*Rd*.22;ctx.beginPath();
+      for(let k=0;k<10;k++){const r=k%2?Rd*.07:Rd*.16,b=k*Math.PI/5-Math.PI/2;ctx.lineTo(x+Math.cos(b)*r,y+Math.sin(b)*r)}ctx.closePath();ctx.fill();ctx.stroke()}}
+  ctx.restore();
+}
+// Gloves: one per tracked fist. The middle of the knuckle pad sits on the hit point; thumbs face in, as in a guard.
+const PAD={L:[.56,.3],R:[.44,.3]};
+function drawGloves(ctx){
+  const c=cover(),r=RAD*det.T*c.dh,gw=Math.max(110,r*1.9);
+  for(const h of det.handPts||[]){
+    const img=mode==='demo'?(h.side==='L'?ART.gR:ART.gL):(h.side==='L'?ART.gL:ART.gR); // the child's left hand shows on the left of the mirror
+    if(!ok(img))continue;const s=toStage(h.x,h.y),gh=gw*img.naturalHeight/img.naturalWidth,pad=PAD[img===ART.gL?'L':'R'];
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=18;ctx.shadowOffsetY=10;ctx.drawImage(img,s.X-gw*pad[0],s.Y-gh*pad[1],gw,gh);ctx.restore()}
+}
+function inkPuff(X,Y,r){for(let i=0;i<14;i++){const a=R(0,6.28),v=R(.4,1.4);fx.ink.push({X,Y,vx:Math.cos(a)*v*r*.03,vy:Math.sin(a)*v*r*.03,r:r*R(.18,.42),t0:performance.now(),life:R(450,750),dark:Math.random()<.7})}
+  fx.rings.push({X,Y,t0:performance.now(),max:r*2.4,col:'rgba(20,20,20,.9)'})}
+function shake(n){const e=$('shake');e.className='';void e.offsetWidth;e.className='s'+n}
+function flash(){const f=$('flash');f.className='';void f.offsetWidth;f.className='w'}
+function drawTargets(ctx,now){
+  const c=cover();
+  for(const t of targets){const p=tPos(t),s=toStage(p.x,p.y),R0=p.r*c.dh;
+    let sc=Math.min(1,(G.t-t.born)/.18);sc=sc<1?sc*1.15:1;
+    if(t.state==='gone'){const k=(now-t.goneAt)/(t.kind==='ninja'?450:350);if(k>=1){t.dead=true;continue}
+      if(t.kind==='ninja'){ctx.save();ctx.globalAlpha=1-k;drawNinja(ctx,s.X+k*R0*1.5*(s.X<W/2?-1:1),s.Y+k*R0*.4,R0*(1-k*.5),t,now,null);ctx.restore();continue} // retreats
+      sc*=1-k}
+    if(t.state==='hit'&&t.kind==='ninja'){t.dead=true;continue}
+    const Rd=R0*sc;if(Rd<1)continue;const left=t.state==='in'?Math.max(0,1-(G.t-t.born)/t.life):null;
+    if(t.kind==='ninja')drawNinja(ctx,s.X,s.Y,Rd,t,now,left);else drawGrandma(ctx,s.X,s.Y,Rd,t,now,t.state==='hit',left)}
+  targets=targets.filter(t=>!t.dead);
+  fx.ink=fx.ink.filter(q=>now-q.t0<q.life);
+  for(const q of fx.ink){const k=(now-q.t0)/q.life;q.X+=q.vx;q.Y+=q.vy;ctx.globalAlpha=(1-k)*.85;ctx.fillStyle=q.dark?'#0b0b0b':'#3a3a3a';ctx.beginPath();ctx.arc(q.X,q.Y,q.r*(1+k*1.4),0,7);ctx.fill()}
+  ctx.globalAlpha=1;
+  fx.rings=fx.rings.filter(r=>now-r.t0<520);
+  for(const r of fx.rings){const k=(now-r.t0)/520;if(k<0)continue;ctx.globalAlpha=1-k;ctx.strokeStyle=r.col;ctx.lineWidth=14*(1-k)+2;ctx.beginPath();ctx.arc(r.X,r.Y,r.max*k,0,7);ctx.stroke();ctx.globalAlpha=1}
+}
+// falling maple leaves at the edges of the courtyard, never over the middle where the targets are
+function drawLeaves(ctx,now,dt){
+  if(fx.leaves.length<7&&Math.random()<dt*.9){const L=Math.random()<.5;fx.leaves.push({x:L?R(10,230):R(1210,1430),y:-20,vy:R(28,55),sw:R(.6,1.4),ph:R(0,6),r:R(0,6),vr:R(-1.5,1.5),s:R(9,15),c:['#e0521f','#c8331a','#f08a24'][Math.floor(R(0,3))]})}
+  for(const l of fx.leaves){l.y+=l.vy*dt;l.r+=l.vr*dt;const x=l.x+Math.sin(now/700*l.sw+l.ph)*22;
+    ctx.save();ctx.translate(x,l.y);ctx.rotate(l.r);ctx.fillStyle=l.c;ctx.beginPath();
+    for(let k=0;k<10;k++){const rr=k%2?l.s*.45:l.s,b=k*Math.PI/5;ctx.lineTo(Math.cos(b)*rr,Math.sin(b)*rr)}ctx.closePath();ctx.fill();ctx.restore()}
+  fx.leaves=fx.leaves.filter(l=>l.y<H+30);
+}
+
+/* ---------- The time-card gag: Grandma runs the operation (Play Again screen only) ---------- */
+const HATCH={x:1333,y:393,w:92,h:92};
+let egg=null;
+function eggMaybe(){
+  if(egg||session.egg)return;
+  const eligible=FORCE_EGG||(session.games>=2&&Math.random()<EGG_CHANCE);if(!eligible)return;
+  session.egg=true;egg={t0:performance.now(),sounds:{}};note('time-card gag played');
+}
+function eggCancel(){egg=null}
+function drawEgg(ctx,now){
+  if(!egg)return;const t=(now-egg.t0)/1000;if(t>2.2){egg=null;return}
+  const {x,y,w,h}=HATCH,ease=k=>k<0?0:k>1?1:k*k*(3-2*k),once=(k,f)=>{if(!egg.sounds[k]){egg.sounds[k]=1;f()}};
+  const open=t<1.9?ease(t/.25):1-ease((t-1.9)/.25);
+  if(t>0)once('o',sfx.hatch);if(t>1.9)once('c',sfx.hatch);
+  // the dark opening behind the door, with a portrait inside (the timber frame masks it)
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.fillStyle='#120a05';ctx.fillRect(x,y,w,h);
+  const who=t<.95?ART.ninja:ART.gma,peek=t<.95?ease((t-.2)/.25)-ease((t-.8)/.15):ease((t-.95)/.2)-ease((t-1.75)/.15);
+  if(ok(who)){const S=w*1.25;ctx.drawImage(who,x+w/2-S/2,y+h-S*.82+(1-peek)*h,S,S)}
+  ctx.restore();
+  // the paper time card slides out onto the sill, gets stamped, slides back
+  const out=t<.45?0:t<.7?ease((t-.45)/.25):t<1.45?1:1-ease((t-1.45)/.3),cx=x-8-out*54,cy=y+h-24;
+  if(out>0){ctx.save();ctx.translate(cx,cy);ctx.rotate(-.06);ctx.fillStyle='#f4ecd8';ctx.strokeStyle='#7a6a4a';ctx.lineWidth=2;ctx.fillRect(-30,-20,60,40);ctx.strokeRect(-30,-20,60,40);
+    ctx.strokeStyle='#b9ab8a';ctx.lineWidth=1.5;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-24,-12+i*8);ctx.lineTo(24,-12+i*8);ctx.stroke()}
+    if(t>1.15){ctx.fillStyle='rgba(200,20,20,.85)';ctx.fillRect(-2,-14,22,20);ctx.fillStyle='#f4ecd8';ctx.font='900 9px sans-serif';ctx.fillText('OK',3,0)}
+    ctx.restore()}
+  // the stamp comes down once: ka-chunk
+  if(t>1.0&&t<1.35){const k=t<1.15?ease((t-1.0)/.15):1-ease((t-1.15)/.2);ctx.fillStyle='#5a3a1a';ctx.fillRect(cx+2,cy-60+k*44,18,26);ctx.fillStyle='#b01818';ctx.fillRect(cx-2,cy-36+k*44,26,8)}
+  if(t>1.15)once('k',sfx.kachunk);
+  // the little wooden door swings open to the right and shuts again
+  ctx.save();const dw=w*(1-open*.85);ctx.fillStyle='#7a4a24';ctx.fillRect(x+w-dw,y,dw,h);ctx.strokeStyle='#3b2414';ctx.lineWidth=3;ctx.strokeRect(x+w-dw,y,dw,h);
+  for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(x+w-dw+dw*i/4,y);ctx.lineTo(x+w-dw+dw*i/4,y+h);ctx.stroke()}ctx.restore();
+}
+
+/* ---------- Camera + tracking (the same tracker and settings as before) ---------- */
+async function startCamera(){
+  stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false});
+  const v=$('vid');v.srcObject=stream;await v.play();if(!landmarker)loadTracker();
+}
+const TRACK={kind:location.hash.includes('lite')?'lite':location.hash.includes('heavy')?'heavy':'full',fps:0,n:0,t0:0,slow:0,stepped:false};
+let visionLib=null,visionFiles=null;
+async function loadTracker(kind){
+  try{kind=kind||TRACK.kind;
+    const V=window.KAI_TRACKER||'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    if(!visionLib){visionLib=await import(V+'/vision_bundle.mjs');visionFiles=await visionLib.FilesetResolver.forVisionTasks(V+'/wasm')}
+    const next=await visionLib.PoseLandmarker.createFromOptions(visionFiles,{baseOptions:{modelAssetPath:window.KAI_MODEL||`https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${kind}/float16/1/pose_landmarker_${kind}.task`,delegate:'GPU'},runningMode:'VIDEO',numPoses:1});
+    const old=landmarker;landmarker=next;TRACK.kind=kind;TRACK.n=0;TRACK.t0=0;TRACK.slow=0;try{old&&old.close()}catch(e){}
+  }catch(e){if(!landmarker)lmFail=true;console.warn('tracker',e)}
+}
+function trackRate(now){
+  TRACK.n++;if(!TRACK.t0)TRACK.t0=now;
+  if(now-TRACK.t0>=2000){TRACK.fps=Math.round(TRACK.n*1000/(now-TRACK.t0));TRACK.n=0;TRACK.t0=now;
+    TRACK.slow=TRACK.fps<14?TRACK.slow+1:0;
+    if(TRACK.slow>=2&&TRACK.kind!=='lite'&&!TRACK.stepped){TRACK.stepped=true;note(`tracker stepped down from ${TRACK.kind} to lite at ${TRACK.fps} per second`);loadTracker('lite')}}
+}
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('vid').srcObject=null}
+// how much of the mirror shows: all of it while getting set, none in the courtyard, half while paused
+let mirror=1;
+function mirrorTarget(){return phase==='position'||phase==='ready'?1:(phase==='play'&&G.paused)?.6:0}
+let lastVT=-1,live=null,lastFrame=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;lastFrame=now;
+  if($('train').hidden)return;
+  const ctx=$('cv').getContext('2d');ctx.clearRect(0,0,W,H);
+  mirror+=(mirrorTarget()-mirror)*Math.min(1,dt*3.5);$('vid').style.opacity=mode==='demo'?0:mirror.toFixed(3);$('shade').style.opacity=mirror.toFixed(3);
+  if(mode==='demo'){const lm=figure(now);live=lm;readPose(lm,ASP);drawStick(ctx,lm,mirror)}
+  else{const v=$('vid');
+    if(v.videoWidth&&landmarker&&v.currentTime!==lastVT){lastVT=v.currentTime;
+      try{const r=landmarker.detectForVideo(v,now);trackRate(now);const lm=r.landmarks&&r.landmarks[0];
+        if(lm){live=lm;readPose(lm,v.videoWidth/v.videoHeight)}else{live=null;det.present=det.inView=det.head=det.feet=false;det.handPts=[]}}catch(e){}}}
+  drawLeaves(ctx,now,dt);
+  if(live)drawWire(ctx,live,mirror*.9);
+  tick(dt);
+  drawTargets(ctx,now);
+  drawGloves(ctx);
+  drawEgg(ctx,now);
+}
+requestAnimationFrame(loop);
+
+/* ---------- The game (rules unchanged) ---------- */
+const G={on:false,t:0,hits:0,spawned:0,next:0,end:null,paused:false,lastGma:false,gmaSeen:false,rec:[],first:true};
+function lifeNow(){return Math.max(LIFE_MIN,LIFE0*Math.pow(LIFE_K,G.hits))}
+function level(){return Math.min(10,1+Math.floor(G.hits/3))}
+function tick(dt){
+  if(!G.on||G.end)return;
+  G.paused=mode!=='demo'&&!det.inView;
+  if(G.paused)return;               // time and expiry both stop while Kai can't see the child
+  G.t+=dt;$('num').textContent=Math.floor(G.t);
+  moveTargets(dt);
+  const hit=checkHits();
+  if(hit){
+    const rec=G.rec.find(r=>r.id===hit.id);if(rec){rec.result=hit.kind==='gma'?'grandma':'hit';rec.ms=Math.round((G.t-hit.born)*1000);rec.hand=hit.hand;rec.pose=pts(live)}
+    if(hit.kind==='gma'){G.end='grandma';return}
+    G.hits++;session.ninjas++;const p=tPos(hit),s=toStage(p.x,p.y);inkPuff(s.X,s.Y,p.r*cover().dh);sfx.tap();shake(1);$('ninjas').textContent=G.hits;
+    for(const o of targets)if(o.kind==='gma'&&o.state==='in'){o.state='gone';o.goneAt=performance.now();const r2=G.rec.find(r=>r.id===o.id);if(r2)r2.result='gone'}
+    G.next=G.t+Math.max(GAP_MIN,GAP0-G.hits*.02);
+    const cheer={5:"Faster!",10:"Faster! Faster!",15:"Whoa, you're quick!",20:"Black belt speed!",25:"Unstoppable!"}[G.hits];if(cheer)say(cheer);
+    return}
+  for(const t of targets){if(t.state==='in'&&G.t-t.born>t.life){
+    const rec=G.rec.find(r=>r.id===t.id);
+    if(t.kind==='ninja'){t.state='gone';t.goneAt=performance.now();if(rec){rec.result='miss';rec.pose=pts(live)}G.end='miss';sfx.whoosh();return}
+    t.state='gone';t.goneAt=performance.now();if(rec)rec.result='gone';sfx.chime();if(!targets.some(o=>o.state==='in'))G.next=G.t+.25}}
+  if(!targets.some(o=>o.state==='in')&&G.t>=G.next){
+    const first=G.first;G.first=false;
+    const life=first?LIFE0*FIRST_LIFE:lifeNow(),moving=G.hits>=ALL_MOVE_AT||(G.hits>=MOVE_AT&&Math.random()<.5),speed=G.hits>=18?1.3:G.hits>=ALL_MOVE_AT?.9:.55;
+    const gmaAlone=!first&&G.hits>=GMA_FROM&&!G.lastGma&&Math.random()<GMA_CHANCE;
+    const recT=(t,extra)=>G.rec.push(Object.assign({id:t.id,kind:t.kind,life:+t.life.toFixed(2),dx:+t.dx.toFixed(2),dy:+t.dy.toFixed(2),moving,at:+G.t.toFixed(2)},extra||{}));
+    if(gmaAlone){G.lastGma=true;recT(spawn('gma',life*1.15,moving,speed*.7));firstGma()}
+    else{G.lastGma=false;recT(spawn('ninja',life,moving,speed,first));
+      if(G.hits>=GMA_WITH_AT&&Math.random()<.3){recT(spawn('gma',life,moving,speed*.7),{with:true});firstGma()}}
+  }
+}
+function firstGma(){if(!G.gmaSeen){G.gmaSeen=true;say("That's Grandma! Don't hit Grandma!")}}
+function stamp(t,c){const s=$('stamp');s.textContent=t;s.className='stamp';void s.offsetWidth;if(c)s.className='stamp '+c}
+
+const pools={},pick=(k,arr)=>{let i;do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===pools[k]);pools[k]=i;return arr[i]};
+const NAME_LINES=[n=>`${n}! Now that's a ninja name.`,n=>`${n}! I like it. Sounds fast.`,n=>`Whoa, ${n}. That name has power.`,n=>`${n}! I've been waiting for you.`,n=>`Hey ${n}! Good to meet you.`];
+// The rules, in the owner's words (2026-11-30), unchanged from the original game.
+const RULES=["Here's the game. Get in your fighting stance. Either side forward is fine.",
+  "You'll jab with your front hand. Snap it out, fist flat, and snap it right back.",
+  "Don't lock your elbow all the way straight. That can hurt your elbow.",
+  "Your job is to protect us from the black ninjas. Jab each one before it disappears.",
+  "A step with your front foot in the correct direction may be needed to reach the target. Do what you have to do to protect Grandma.",
+  "But don't hit Grandma!",
+  "It gets faster, and faster, and faster. Sooner or later you'll miss one. That's when the game ends.",
+  "Let's see how long you can last. Tap Turn Camera On, then tap Allow."];
+const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost you! Come back to the middle of the screen."],
+  both:["You're too close. Step way back from the laptop.","Too close! Back up until I can see all of you."],
+  head:["Back up so I can see your head.","I can't see your head. Take a step back."],
+  feet:["Step back. I need to see you all the way down to the floor.","Back up so I can see your feet on the floor."],
+  far:["Come one step closer. Not too close!","You're a long way back. Take one step toward me."],
+  side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
+const INPLACE=["That's it! I can see all of you.","Perfect spot! Stay right there, nice and far back.","Right there! I've got you."];
+const START=["Fighting stance, gloves up. Ready…","Get in your stance. Guard up. Ready…","Stance! Gloves up. Here they come. Ready…"];
+const OVER_MISS=["Too slow! That ninja got away.","Oh no, one got past you!","Whoosh! That ninja escaped."];
+const OVER_GMA=["Oh no! You hit Grandma!","Not Grandma! Poor Grandma.","Ouch! That was Grandma!"];
+const AGAIN=["Both hands up to play again. Hold one hand up to stop.","Want to beat it? Both hands up to go again. One hand up to stop."];
+
+let readyGo=()=>{};
+async function waitPlace(id,m){
+  let ok=0,issue=null,since=performance.now(),last=null,lastAt=0;
+  while(ok<8){await sleep(80);alive(id);
+    const loading=m!=='demo'&&!landmarker&&!lmFail,now=performance.now();
+    if(phase==='position')$('stamp').textContent=loading?'GETTING MY EYES READY…':`HEAD ${det.head?'✓':'…'}   FEET ${det.feet?'✓':'…'}`;
+    if(m!=='demo'&&lmFail){stamp('');await say('I can see you, but my tracking did not load. Check the internet, then reload this page.');throw 'stop'}
+    if(loading)continue;
+    const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.far?'far':det.off?'side':null;
+    ok=cur?0:ok+1;if(cur!==issue){issue=cur;since=now}
+    if(cur&&now-since>1200&&talkN===0&&(cur!==last?now-lastAt>2500:now-lastAt>6500)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}}
+}
+async function waitHands(id,m,first){ // both hands high = go; one hand held high = stop (between games only)
+  const btn=first?$('readyBtn'):$('againBtn2');if(first){btn.hidden=false;btn.textContent='Play!'}let go=false;readyGo=()=>go=true;
+  if(m==='demo')setTimeout(()=>{demo.hands=demo.stopNext?'one':'both'},first?500:2600);
+  for(let w=0;!go;w+=80){await sleep(80);alive(id);
+    if(det.bothSince&&performance.now()-det.bothSince>450)go=true;
+    if(!first&&det.oneSince&&performance.now()-det.oneSince>1500){det.oneSince=0;finish();throw 'stop'}
+    if(w>0&&w%12000===0)say(first?"Both hands high when you're ready!":pick('again',AGAIN))}
+  $('readyBtn').hidden=true;if(m==='demo')demo.hands=null;
+}
+async function playGame(id,m){
+  Object.assign(G,{on:false,t:0,hits:0,next:0,end:null,paused:false,lastGma:false,rec:[],first:true});targets=[];
+  $('num').textContent='0';$('ninjas').textContent='0';$('card').hidden=true;$('doneBtn').hidden=false;eggCancel();
+  phase='play';                                   // the mirror fades into the courtyard; the gloves keep following the hands
+  await say(pick('start',START));alive(id);
+  const g=$('go');g.classList.remove('on');void g.offsetWidth;g.classList.add('on');sfx.ready();await say('Go!',{rate:.92,pitch:1.7});alive(id);
+  await sleep(mode==='demo'?150:500);alive(id);
+  beatStart();G.on=true;const started=new Date().toISOString();let pauseTold=0; // the clock starts with the first ninja
+  while(!G.end){await sleep(80);alive(id);
+    if(G.paused){stamp('PAUSED: STEP BACK','show');if(performance.now()-pauseTold>5000){pauseTold=performance.now();say(det.close||(!det.feet&&det.head)?"Whoa, back up! Stay way back from the laptop.":!det.present?"Come back where I can see you.":"Step back so I can see all of you.")}}
+    else if($('stamp').textContent==='PAUSED: STEP BACK')stamp('')}
+  G.on=false;beatStop();stamp('');
+  const secs=Math.floor(G.t),gma=G.end==='grandma';
+  if(gma){session.gma++;sfx.clink();flash();shake(2)}else setTimeout(sfx.sad,300);
+  session.games++;const best=secs>session.best;if(best)session.best=secs;$('best').textContent=`BEST ${session.best} SECONDS`;
+  tlog.games.push({game:session.games,started,seconds:+G.t.toFixed(2),ninjas:G.hits,end:G.end,targets:G.rec});
+  note(`game ${session.games} ended: ${G.end}, ${secs} seconds, ${G.hits} ninjas`);
+  phase='over';
+  await sleep(gma?900:500);alive(id);
+  for(const t of targets){if(t.state==='in'){t.state='gone';t.goneAt=performance.now()}}
+  $('cardH').textContent=gma?'GRANDMA!':'GOT AWAY!';$('cardS').textContent=secs;$('cardN').textContent=G.hits;
+  $('cardBest').textContent=best&&session.games>1?'New personal best!':`Personal best: ${session.best} seconds`;$('card').hidden=false;$('doneBtn').hidden=true;
+  await say(pick(gma?'og':'om',gma?OVER_GMA:OVER_MISS));alive(id);
+  let res=`${secs} seconds, and ${G.hits} ${G.hits===1?'ninja':'ninjas'} stopped.`;if(best&&session.games>1)res+=' That beats your best!';
+  await say(res);alive(id);
+  setTimeout(()=>{if(id===run&&phase==='over'&&!$('card').hidden)eggMaybe()},700); // only after the results have settled
+}
+async function enterGame(m){
+  const id=++run;mode=m;phase='position';session={games:0,ninjas:0,best:0,gma:0,egg:false};tlog.started=new Date().toISOString();tlog.events=[];tlog.games=[];tlog.sent=false;$('saveBtn').textContent='Save test data';
+  targets=[];fx.ink=[];fx.rings=[];G.on=false;det.anchor=null;mirror=1;eggCancel();
+  show('train');$('num').textContent='0';$('ninjas').textContent='0';$('best').textContent='BEST 0 SECONDS';stamp('');$('card').hidden=true;
+  $('chip').className=m==='demo'?'demo':'';$('chip').innerHTML=m==='demo'?'TEST':'<i></i>LIVE';$('readyBtn').hidden=true;
+  demo.scale=1;demo.hands=null;demo.miss=false;demo.hitGma=false;demo.stopNext=false;
+  try{
+    stamp('FINDING NINJA…','find');
+    say("Stand way back from the laptop, and face me. I need to see all of you, from your head down to the floor.");
+    await waitPlace(id,m);
+    stamp('LOCKED ON','lock');sfx.lock();phase='ready';
+    await say(`${pick('in',INPLACE)} Raise both hands high when you're ready.`);alive(id);
+    stamp('BOTH HANDS UP = GO','show');await waitHands(id,m,true);stamp('');sfx.lock();
+    for(let g=1;;g++){
+      if(m==='demo'){demo.hitGma=g===2;demo.stopNext=g===3}
+      await playGame(id,m);
+      if(det.inView||m==='demo')say(pick('again',AGAIN));
+      await waitHands(id,m,false);                // replay goes straight back in with the same child and camera
+      $('card').hidden=true;eggCancel();
+      await waitPlace(id,m);
+    }
+  }catch(e){if(e!=='stop')console.error(e)}
+}
+setInterval(()=>{if(phase==='over'&&mode==='live'&&det.present&&det.oneSince&&performance.now()-det.oneSince>1500){det.oneSince=0;finish()}},150);
+async function finish(){
+  ++run;hush();beatStop();eggCancel();G.on=false;phase='finish';stamp('');stopCamera();show('finish');
+  if(session.games)sfx.lock();
+  const line=!session.games?`Good to see you, ${name}. See you next time!`
+    :`${session.games} ${session.games===1?'game':'games'}, ${session.ninjas} ninjas stopped, ${name}. Your best was ${session.best} seconds.${session.gma?'':' And Grandma is safe.'} See you next time!`;
+  $('recap').textContent=line;
+  try{await say(line)}catch(e){}
+  sendTestData();
+}
+
+/* ---------- Opening: Kai whispers over the opening video, then the name and the rules ---------- */
+function unlock(){unlocked=true}
+addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
+$('startBtn').onclick=async()=>{
+  unlocked=true;AC();const id=++run;$('startBtn').hidden=true;
+  const v=$('openVid');v.hidden=false;$('openPoster').hidden=true;try{v.currentTime=0;await v.play()}catch(e){}
+  await sleep(1200);if(id!==run)return;
+  // the line is already written into the opening video once, so no second caption here
+  await say("He thinks I can't see him.",{rate:.85,pitch:1.1,volume:.75});if(id!==run)return;
+  await new Promise(res=>{if(v.ended||v.paused)return res();v.onended=res;setTimeout(res,4500)});if(id!==run)return;
+  $('wCap').hidden=false;
+  await say("Come on. Let's catch him. What's your name?");if(id!==run)return;
+  $('stepName').hidden=false;$('nameIn').focus();
+};
+function cleanName(s){
+  s=s.trim().replace(/^(hi|hello|hey)[,!. ]*/i,'').replace(/^(my name is|my name's|i am|i'm|im|it's|its|call me)\s+/i,'').replace(/[^\p{L}\p{M}' -]/gu,'').trim();
+  const w=s.split(/\s+/)[0]||'';return w?w[0].toUpperCase()+w.slice(1):'';
+}
+async function gotName(){
+  const n=cleanName($('nameIn').value);if(!n){$('nameIn').focus();return}
+  name=n;const id=++run;$('stepName').hidden=true;$('wCap').hidden=false;$('camRow').hidden=false;sfx.lock();
+  await say(pick('name',NAME_LINES)(name));if(id!==run)return;
+  $('stepRules').hidden=false;
+  for(const r of RULES){await say(r);if(id!==run)return;await sleep(250);if(id!==run)return}
+  $('stepRules').hidden=true;$('camBtn').classList.add('pulse');
+}
+$('rulesSkip').onclick=()=>{++run;hush();$('stepRules').hidden=true;$('camBtn').classList.add('pulse');say("Tap Turn Camera On, then tap Allow.")};
+$('fsBtn').onclick=()=>{const d=document,e=d.documentElement;try{(d.fullscreenElement?d.exitFullscreen():e.requestFullscreen()).catch(()=>{$('fsBtn').textContent='Open in a new tab for full screen'})}catch(x){$('fsBtn').textContent='Open in a new tab for full screen'}};
+addEventListener('fullscreenchange',()=>{$('fsBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+$('nameBtn').onclick=gotName;$('nameIn').onkeydown=e=>{if(e.key==='Enter')gotName()};
+$('camBtn').onclick=async()=>{
+  $('camBtn').classList.remove('pulse');hush();const n=cleanName($('nameIn').value);if(n)name=n;$('stepRules').hidden=true;
+  try{await startCamera();enterGame('live')}
+  catch(e){++run;$('wCap').hidden=false;$('camRow').hidden=false;$('camBtn').classList.add('pulse');say("I can't see through the camera yet. Click the little camera at the top of Chrome, choose Allow, then tap Turn Camera On again.")}
+};
+$('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterGame('demo')};
+if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
+$('readyBtn').onclick=()=>readyGo();$('againBtn2').onclick=()=>{eggCancel();readyGo()};
+addEventListener('keydown',e=>{if(e.code==='Space'&&(!$('readyBtn').hidden||!$('card').hidden)){e.preventDefault();eggCancel();readyGo()}});
+$('doneBtn').onclick=finish;$('doneBtn2').onclick=finish;$('saveBtn').onclick=saveTestData;
+$('againBtn').onclick=async()=>{if(mode==='live'){try{await startCamera();enterGame('live')}catch(e){enterGame('demo')}}else enterGame('demo')};
+$('homeBtn').onclick=()=>{++run;hush();phase='welcome';show('welcome');$('startBtn').hidden=true;$('wCap').hidden=false;$('stepName').hidden=false;$('camRow').hidden=false;$('nameIn').value='';say("Hiya, ninja! What's your name?")};
+})();
+</script>
