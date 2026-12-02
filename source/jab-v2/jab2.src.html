@@ -340,6 +340,20 @@ function drawStick(ctx,lm,alpha){ // the test figure stands in for the camera pi
   const n=toStage(lm[0].x,lm[0].y);ctx.fillStyle='#EAEAEA';ctx.beginPath();ctx.arc(n.X,n.Y,52,0,7);ctx.fill();
   ctx.font='900 28px sans-serif';ctx.fillStyle='#8c8c8c';ctx.textAlign='left';ctx.fillText('BUILDER TEST: sample movement, not a real child',40,880);ctx.restore();
 }
+// Setup only: a waist-up outline to step into (owner said yes, 2026-12-02). White while finding them, green when the
+// spot is right (head to belt in view, close enough to see, too far to touch), red when too close.
+function drawOutline(ctx,a){
+  if(a<.02||!(phase==='position'||phase==='ready'))return;
+  const T=300,cx=W/2,sy=500,by=sy+T,hy=sy-.6*T,hr=.25*T,sw=.55*T;
+  const good=det.inView&&!det.far&&!det.off,col=det.close?'#ff3b2f':good?'#3ddc62':'#ffffff';
+  ctx.save();ctx.globalAlpha=a*(good?.95:.8);ctx.strokeStyle=col;ctx.lineWidth=10;ctx.setLineDash(good?[]:[26,18]);ctx.lineCap='round';
+  ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=10;
+  ctx.beginPath();ctx.arc(cx,hy,hr,0,7);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-.12*T,hy+hr+6);ctx.lineTo(cx-.12*T,sy-.1*T);ctx.quadraticCurveTo(cx-sw,sy-.08*T,cx-sw,sy+.12*T);
+  ctx.lineTo(cx-.38*T,by);ctx.lineTo(cx+.38*T,by);ctx.lineTo(cx+sw,sy+.12*T);ctx.quadraticCurveTo(cx+sw,sy-.08*T,cx+.12*T,sy-.1*T);ctx.lineTo(cx+.12*T,hy+hr+6);ctx.stroke();
+  ctx.setLineDash([]);ctx.globalAlpha=a;ctx.font='900 24px Figtree, sans-serif';ctx.textAlign='center';ctx.fillStyle=col;
+  ctx.fillText(det.close?'TOO CLOSE: STEP BACK':good?'PERFECT SPOT':'STAND INSIDE THE OUTLINE',cx,by+44);ctx.restore();
+}
 function drawWire(ctx,lm,alpha){
   if(alpha<.02)return;ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineWidth=4;
   for(const [i,j] of LINKS){const A=lm[i],B=lm[j];if((A.visibility??1)<.4||(B.visibility??1)<.4)continue;const a=toStage(A.x,A.y),b=toStage(B.x,B.y);
@@ -565,6 +579,7 @@ function loop(now){
       try{const r=landmarker.detectForVideo(v,now);trackRate(now);const lm=r.landmarks&&r.landmarks[0];
         if(lm){live=lm;readPose(lm,v.videoWidth/v.videoHeight)}else{live=null;det.present=det.inView=det.head=det.belt=false;det.handPts=[]}}catch(e){}}}
   drawLeaves(ctx,now,dt);
+  drawOutline(ctx,mirror);
   if(live)drawWire(ctx,live,mirror*.9);
   tick(dt);
   drawTargets(ctx,now);
@@ -688,7 +703,7 @@ async function enterGame(m){
   demo.scale=1;demo.hands=null;demo.miss=false;demo.hitGma=false;demo.stopNext=false;
   try{
     stamp('FINDING NINJA…','find');
-    say("Face me, and stand back far enough that you can't touch the laptop. I need to see you from your head down to your belt.");
+    say("Face me, and step back into the outline. Far enough that you can't touch the laptop.");
     await waitPlace(id,m);
     stamp('LOCKED ON','lock');sfx.lock();phase='ready';
     await say(`${pick('in',INPLACE)} Raise both hands high when you're ready.`);alive(id);
