@@ -173,7 +173,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms)), R=(a,b)=>a+Math.random()*(b-a);
 const TEST=location.hash.includes('test'), FORCE_EGG=location.hash.includes('egg'); // builder's test only
 // ---------- The game's numbers: the same as the original Jab-a-Mole ----------
-const LIFE0=2.8, LIFE_K=.93, LIFE_MIN=.7, FIRST_LIFE=1.5; // seconds a ninja stays; the first one gets a generous opening beat (x1.5)
+const LIFE0=2.8, LIFE_K=.93, LIFE_MIN=.7; // seconds a ninja stays. The very first ninja of a game stays up until it is hit (owner, 2026-12-02).
 const GAP0=.55, GAP_MIN=.2;
 const MOVE_AT=6, ALL_MOVE_AT=12;
 const GMA_FROM=3, GMA_CHANCE=.25, GMA_WITH_AT=10;
@@ -188,13 +188,6 @@ function fit(){$('stage').style.setProperty('--s',Math.min(innerWidth/W,innerHei
 addEventListener('resize',fit);fit();
 
 /* ---------- Voice (Kai alone speaks, one line at a time) ---------- */
-let voice=null;
-function pickVoice(){
-  const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
-  for(const w of ['Samantha','Google US English','Ava','Allison','Susan','Jenny','Aria','Zira','Karen','Moira']){const v=vs.find(v=>v.name.includes(w)&&v.lang.startsWith('en'));if(v){voice=v;return}}
-  voice=vs.find(v=>v.lang.startsWith('en'))||null;
-}
-if(window.speechSynthesis){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 let typer=0;
 function caption(t){clearInterval(typer);let i=0;const step=()=>{i=Math.min(t.length,i+2);const s=t.slice(0,i);$('wCap').textContent=s;$('cap').textContent=s;if(i>=t.length)clearInterval(typer)};step();typer=setInterval(step,22)}
 let talkN=0;
@@ -216,7 +209,7 @@ async function sendTestData(){ // builder's tests never go to the store
   catch(e){tlog.sent=false;$('saveBtn').textContent='Could not send. Tap to save test data as a file'}
 }
 const pts=lm=>lm?lm.map(p=>[+p.x.toFixed(4),+p.y.toFixed(4),+((p.visibility??1)).toFixed(2)]):null;
-const flags=()=>({phase,tracker:TRACK.kind,fps:TRACK.fps,inView:det.inView,head:det.head,feet:det.feet,close:det.close,far:det.far});
+const flags=()=>({phase,tracker:TRACK.kind,fps:TRACK.fps,inView:det.inView,head:det.head,belt:det.belt,close:det.close,far:det.far});
 function logSay(text){if(mode==='live')tlog.events.push({t:Math.round(performance.now()),said:text,flags:flags(),pose:pts(live)})}
 function note(text,extra){tlog.events.push(Object.assign({t:Math.round(performance.now()),note:text},extra||{}));if(TEST)console.log('NOTE',text)}
 function saveTestData(){
@@ -230,20 +223,53 @@ function saveTestData(){
 let sayQ=Promise.resolve();
 function say(text,o={}){
   text=text.replace(/^([a-z])/,c=>c.toUpperCase());
+  if(voiceOn())voiceGet(text).catch(()=>{});
   const p=sayQ.then(()=>speak(text,o));sayQ=p.catch(()=>{});return p;
 }
+// Kai speaks only in Ayla's voice from ElevenLabs, through the Kai server function (the key never reaches the page).
+// If the voice can't be reached, Kai's words still show as captions, but the browser's own voice is never used.
+const VOICE_FN=STORE.url+'/functions/v1/kai-voice';
+let vToken=null,vTokenP=null,voiceDown=false;const vCache=new Map();
+async function voiceToken(){
+  if(vToken&&vToken.exp>Date.now()/1000+60)return vToken.at;
+  try{const k=JSON.parse(localStorage.getItem('kai-jab2-voice')||'null');if(k&&k.exp>Date.now()/1000+60){vToken=k;return k.at}}catch(e){}
+  if(!vTokenP)vTokenP=(async()=>{ // a quiet anonymous sign-in, the same way the voice test page does it
+    const r=await fetch(STORE.url+'/auth/v1/signup',{method:'POST',headers:{apikey:STORE.key,'Content-Type':'application/json'},body:'{}'});
+    const j=await r.json();if(!r.ok||!j.access_token)throw new Error('sign-in '+r.status);
+    vToken={at:j.access_token,exp:Math.floor(Date.now()/1000)+(j.expires_in||3600)};try{localStorage.setItem('kai-jab2-voice',JSON.stringify(vToken))}catch(e){}
+    return vToken.at})().finally(()=>{vTokenP=null});
+  return vTokenP;
+}
+function voiceGet(text){ // starts fetching as soon as a line is queued, so it is ready when its turn comes
+  if(vCache.has(text))return vCache.get(text);
+  const p=(async()=>{
+    if(voiceDown)throw new Error('voice down');
+    const at=await voiceToken();
+    const r=await fetch(VOICE_FN+'?tts',{method:'POST',headers:{apikey:STORE.key,Authorization:'Bearer '+at,'Content-Type':'application/json'},body:JSON.stringify({text})});
+    if(r.status===401){try{localStorage.removeItem('kai-jab2-voice')}catch(e){}vToken=null}
+    if(!r.ok){if(r.status===403||r.status===429||r.status===503)voiceDown=true;throw new Error('voice '+r.status)}
+    return AC().decodeAudioData(await r.arrayBuffer());
+  })();
+  p.catch(e=>{vCache.delete(text);if(!voiceNoted){voiceNoted=true;note('Ayla voice unavailable: '+e.message)}});
+  vCache.set(text,p);return p;
+}
+let voiceNoted=false,voiceSrc=null;
+const voiceOn=()=>unlocked&&!(TEST&&mode==='demo');
 function speak(text,o){
   caption(text);logSay(text);if(TEST)console.log('SAY',text);
-  return new Promise(res=>{
+  return new Promise(async res=>{
     let done=false;const fin=()=>{if(done)return;done=true;talking(false);res()};
     talking(true);
-    const fast=TEST&&mode==='demo';
-    if(!unlocked||!window.speechSynthesis||fast){setTimeout(fin,fast?120+text.length*6:350+text.length*38);return}
-    try{const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.rate=o.rate||1.15;u.pitch=o.pitch||1.25;u.volume=o.volume??1;u.onend=fin;u.onerror=fin;
-      speechSynthesis.speak(u);setTimeout(fin,1500+text.length*90)}catch(e){setTimeout(fin,350+text.length*38)}
+    const fast=TEST&&mode==='demo',read=fast?120+text.length*6:600+text.length*45;
+    if(!voiceOn()){setTimeout(fin,read);return}
+    try{const buf=await Promise.race([voiceGet(text),sleep(6000).then(()=>{throw new Error('voice slow')})]);if(done)return;
+      const c=AC(),s=c.createBufferSource(),g=c.createGain();g.gain.value=o.volume??1;s.buffer=buf;s.connect(g).connect(c.destination);
+      voiceSrc=s;s.onended=()=>{if(voiceSrc===s)voiceSrc=null;fin()};s.start();setTimeout(fin,buf.duration*1000+1500)}
+    catch(e){setTimeout(fin,read)} // captions only, never a second voice
   });
 }
-function hush(){try{speechSynthesis.cancel()}catch(e){}sayQ=Promise.resolve()}
+function prefetch(lines){if(voiceOn())for(const t of lines)voiceGet(t.replace(/^([a-z])/,c=>c.toUpperCase())).catch(()=>{})}
+function hush(){try{voiceSrc&&voiceSrc.stop()}catch(e){}voiceSrc=null;sayQ=Promise.resolve()}
 
 /* ---------- Sound effects (kept apart from Kai's voice) ---------- */
 let actx=null,fxBus=null,beatBus=null;
@@ -324,15 +350,18 @@ function drawWire(ctx,lm,alpha){
 }
 
 /* ---------- Body reader (unchanged from the original game) ---------- */
-const det={present:false,inView:false,head:false,feet:false,close:false,far:false,off:false,T:.2,anchor:null,handPts:[],hist:{L:[],R:[]},bothSince:0,oneSince:0};
+const CLOSE_T=.45, FAR_T=.12; // torso length as a share of the picture height: above .45 is about arm's reach from the laptop
+const det={present:false,inView:false,head:false,belt:false,close:false,far:false,off:false,T:.2,anchor:null,handPts:[],hist:{L:[],R:[]},bothSince:0,oneSince:0};
 function readPose(lm,asp){
   const P=i=>({x:lm[i].x,y:lm[i].y,v:lm[i].visibility??1}), D=(a,b)=>Math.hypot((a.x-b.x)*asp,a.y-b.y);
   const sh={x:(lm[11].x+lm[12].x)/2,y:(lm[11].y+lm[12].y)/2},hp={x:(lm[23].x+lm[24].x)/2,y:(lm[23].y+lm[24].y)/2},T=D(sh,hp);if(T<.03)return;
-  const nose=P(0),aL=P(27),aR=P(28);
-  det.present=true;det.head=nose.v>.5&&nose.y>.02;det.feet=aL.v>.4&&aR.v>.4&&Math.max(aL.y,aR.y)<.985;det.inView=det.head&&det.feet;
-  const tall=Math.max(aL.y,aR.y)-nose.y,vx=visibleX();
-  det.close=!det.feet&&det.head&&T>.24;
-  det.far=det.inView&&tall<.38;
+  const nose=P(0),hL=P(23),hR=P(24),vx=visibleX();
+  // V2 framing (owner, 2026-12-02): waist up is enough, so the child can stand closer and see the screen,
+  // but never close enough to touch the laptop. Torso length (shoulders to hips) tells the distance.
+  det.present=true;det.head=nose.v>.5&&nose.y>.02;det.belt=hL.v>.5&&hR.v>.5&&Math.max(hL.y,hR.y)<.97;
+  det.close=T>CLOSE_T||(det.head&&!det.belt&&T>.3);
+  det.far=T<FAR_T;
+  det.inView=det.head&&det.belt&&!det.close;
   det.off=sh.x<vx+.17||sh.x>1-vx-.17;
   const k=det.anchor?.25:1;det.anchor=det.anchor?{x:det.anchor.x+(sh.x-det.anchor.x)*k,y:det.anchor.y+(sh.y-det.anchor.y)*k}:{x:sh.x,y:sh.y};det.T=det.T+(T-det.T)*k;det.asp=asp;
   const now=performance.now();det.handPts=[];
@@ -355,7 +384,9 @@ function okSpot(dx,dy){
   if(Math.hypot(dx,dy-HEAD_DY)<RAD+.5)return false;
   if(Math.abs(dx)<RAD+.35&&dy>-.3)return false;
   const p=tPos({dx,dy}),asp=det.asp||ASP,vx=visibleX();
-  return p.x>vx+p.r/asp+.02&&p.x<1-vx-p.r/asp-.02&&p.y>p.r+.13&&p.y<.96-p.r; // inside the stage, clear of the scoreboard
+  if(!(p.x>vx+p.r/asp+.02&&p.x<1-vx-p.r/asp-.02&&p.y>p.r+.02&&p.y<.96-p.r))return false; // inside the stage
+  const c=cover(),S=toStage(p.x,p.y),r=p.r*c.dh;
+  return !(S.Y-r<165&&(S.X+r>1090||S.X-r<500));      // clear of the title plate and the scoreboard
 }
 // doorSide: the first ninja comes from the doorway side (the left of the screen) when it can be reached there
 function freeSpot(avoid,doorSide){
@@ -444,7 +475,7 @@ function drawTargets(ctx,now){
       if(t.kind==='ninja'){ctx.save();ctx.globalAlpha=1-k;drawNinja(ctx,s.X+k*R0*1.5*(s.X<W/2?-1:1),s.Y+k*R0*.4,R0*(1-k*.5),t,now,null);ctx.restore();continue} // retreats
       sc*=1-k}
     if(t.state==='hit'&&t.kind==='ninja'){t.dead=true;continue}
-    const Rd=R0*sc;if(Rd<1)continue;const left=t.state==='in'?Math.max(0,1-(G.t-t.born)/t.life):null;
+    const Rd=R0*sc;if(Rd<1)continue;const left=t.state==='in'&&t.life<1e5?Math.max(0,1-(G.t-t.born)/t.life):null;
     if(t.kind==='ninja')drawNinja(ctx,s.X,s.Y,Rd,t,now,left);else drawGrandma(ctx,s.X,s.Y,Rd,t,now,t.state==='hit',left)}
   targets=targets.filter(t=>!t.dead);
   fx.ink=fx.ink.filter(q=>now-q.t0<q.life);
@@ -532,7 +563,7 @@ function loop(now){
   else{const v=$('vid');
     if(v.videoWidth&&landmarker&&v.currentTime!==lastVT){lastVT=v.currentTime;
       try{const r=landmarker.detectForVideo(v,now);trackRate(now);const lm=r.landmarks&&r.landmarks[0];
-        if(lm){live=lm;readPose(lm,v.videoWidth/v.videoHeight)}else{live=null;det.present=det.inView=det.head=det.feet=false;det.handPts=[]}}catch(e){}}}
+        if(lm){live=lm;readPose(lm,v.videoWidth/v.videoHeight)}else{live=null;det.present=det.inView=det.head=det.belt=false;det.handPts=[]}}catch(e){}}}
   drawLeaves(ctx,now,dt);
   if(live)drawWire(ctx,live,mirror*.9);
   tick(dt);
@@ -567,7 +598,7 @@ function tick(dt){
     t.state='gone';t.goneAt=performance.now();if(rec)rec.result='gone';sfx.chime();if(!targets.some(o=>o.state==='in'))G.next=G.t+.25}}
   if(!targets.some(o=>o.state==='in')&&G.t>=G.next){
     const first=G.first;G.first=false;
-    const life=first?LIFE0*FIRST_LIFE:lifeNow(),moving=G.hits>=ALL_MOVE_AT||(G.hits>=MOVE_AT&&Math.random()<.5),speed=G.hits>=18?1.3:G.hits>=ALL_MOVE_AT?.9:.55;
+    const life=first?1e6:lifeNow(),moving=G.hits>=ALL_MOVE_AT||(G.hits>=MOVE_AT&&Math.random()<.5),speed=G.hits>=18?1.3:G.hits>=ALL_MOVE_AT?.9:.55;
     const gmaAlone=!first&&G.hits>=GMA_FROM&&!G.lastGma&&Math.random()<GMA_CHANCE;
     const recT=(t,extra)=>G.rec.push(Object.assign({id:t.id,kind:t.kind,life:+t.life.toFixed(2),dx:+t.dx.toFixed(2),dy:+t.dy.toFixed(2),moving,at:+G.t.toFixed(2)},extra||{}));
     if(gmaAlone){G.lastGma=true;recT(spawn('gma',life*1.15,moving,speed*.7));firstGma()}
@@ -590,12 +621,12 @@ const RULES=["Here's the game. Get in your fighting stance. Either side forward 
   "It gets faster, and faster, and faster. Sooner or later you'll miss one. That's when the game ends.",
   "Let's see how long you can last. Tap Turn Camera On, then tap Allow."];
 const HELP={gone:["You're way off the screen. Come stand in the middle.","I lost you! Come back to the middle of the screen."],
-  both:["You're too close. Step way back from the laptop.","Too close! Back up until I can see all of you."],
-  head:["Back up so I can see your head.","I can't see your head. Take a step back."],
-  feet:["Step back. I need to see you all the way down to the floor.","Back up so I can see your feet on the floor."],
-  far:["Come one step closer. Not too close!","You're a long way back. Take one step toward me."],
+  close:["Too close! Step back so you can't touch the laptop.","Back up a step. You should not be able to reach the laptop."],
+  head:["Back up a little so I can see your head.","I can't see your head. Take a small step back."],
+  belt:["Step back a little. I need to see you down to your belt.","Back up so I can see your belt."],
+  far:["Come a step closer, so you can see the screen.","You're a long way back. Take a step toward me."],
   side:["Scoot over to the middle of the screen.","Move to the middle of the screen."]};
-const INPLACE=["That's it! I can see all of you.","Perfect spot! Stay right there, nice and far back.","Right there! I've got you."];
+const INPLACE=["That's it! I can see all of you.","Perfect spot! Stay right there.","Right there! I've got you."];
 const START=["Fighting stance, gloves up. Ready…","Get in your stance. Guard up. Ready…","Stance! Gloves up. Here they come. Ready…"];
 const OVER_MISS=["Too slow! That ninja got away.","Oh no, one got past you!","Whoosh! That ninja escaped."];
 const OVER_GMA=["Oh no! You hit Grandma!","Not Grandma! Poor Grandma.","Ouch! That was Grandma!"];
@@ -606,10 +637,10 @@ async function waitPlace(id,m){
   let ok=0,issue=null,since=performance.now(),last=null,lastAt=0;
   while(ok<8){await sleep(80);alive(id);
     const loading=m!=='demo'&&!landmarker&&!lmFail,now=performance.now();
-    if(phase==='position')$('stamp').textContent=loading?'GETTING MY EYES READY…':`HEAD ${det.head?'✓':'…'}   FEET ${det.feet?'✓':'…'}`;
+    if(phase==='position')$('stamp').textContent=loading?'GETTING MY EYES READY…':`HEAD ${det.head?'✓':'…'}   BELT ${det.belt?'✓':'…'}   ${det.close?'TOO CLOSE':''}`;
     if(m!=='demo'&&lmFail){stamp('');await say('I can see you, but my tracking did not load. Check the internet, then reload this page.');throw 'stop'}
     if(loading)continue;
-    const cur=!det.present?'gone':(!det.head&&!det.feet)?'both':!det.head?'head':!det.feet?'feet':det.far?'far':det.off?'side':null;
+    const cur=!det.present?'gone':det.close?'close':!det.head?'head':!det.belt?'belt':det.far?'far':det.off?'side':null;
     ok=cur?0:ok+1;if(cur!==issue){issue=cur;since=now}
     if(cur&&now-since>1200&&talkN===0&&(cur!==last?now-lastAt>2500:now-lastAt>6500)){last=cur;lastAt=now;say(pick('h'+cur,HELP[cur]))}}
 }
@@ -631,7 +662,7 @@ async function playGame(id,m){
   await sleep(mode==='demo'?150:500);alive(id);
   beatStart();G.on=true;const started=new Date().toISOString();let pauseTold=0; // the clock starts with the first ninja
   while(!G.end){await sleep(80);alive(id);
-    if(G.paused){stamp('PAUSED: STEP BACK','show');if(performance.now()-pauseTold>5000){pauseTold=performance.now();say(det.close||(!det.feet&&det.head)?"Whoa, back up! Stay way back from the laptop.":!det.present?"Come back where I can see you.":"Step back so I can see all of you.")}}
+    if(G.paused){stamp('PAUSED: STEP BACK','show');if(performance.now()-pauseTold>5000){pauseTold=performance.now();say(det.close?"Whoa, back up! Stay far enough back that you can't touch the laptop.":!det.present?"Come back where I can see you.":"Step back so I can see you down to your belt.")}}
     else if($('stamp').textContent==='PAUSED: STEP BACK')stamp('')}
   G.on=false;beatStop();stamp('');
   const secs=Math.floor(G.t),gma=G.end==='grandma';
@@ -657,7 +688,7 @@ async function enterGame(m){
   demo.scale=1;demo.hands=null;demo.miss=false;demo.hitGma=false;demo.stopNext=false;
   try{
     stamp('FINDING NINJA…','find');
-    say("Stand way back from the laptop, and face me. I need to see all of you, from your head down to the floor.");
+    say("Face me, and stand back far enough that you can't touch the laptop. I need to see you from your head down to your belt.");
     await waitPlace(id,m);
     stamp('LOCKED ON','lock');sfx.lock();phase='ready';
     await say(`${pick('in',INPLACE)} Raise both hands high when you're ready.`);alive(id);
@@ -705,7 +736,7 @@ async function gotName(){
   const n=cleanName($('nameIn').value);if(!n){$('nameIn').focus();return}
   name=n;const id=++run;$('stepName').hidden=true;$('wCap').hidden=false;$('camRow').hidden=false;sfx.lock();
   await say(pick('name',NAME_LINES)(name));if(id!==run)return;
-  $('stepRules').hidden=false;
+  $('stepRules').hidden=false;prefetch(RULES);
   for(const r of RULES){await say(r);if(id!==run)return;await sleep(250);if(id!==run)return}
   $('stepRules').hidden=true;$('camBtn').classList.add('pulse');
 }
@@ -719,7 +750,7 @@ $('camBtn').onclick=async()=>{
   catch(e){++run;$('wCap').hidden=false;$('camRow').hidden=false;$('camBtn').classList.add('pulse');say("I can't see through the camera yet. Click the little camera at the top of Chrome, choose Allow, then tap Turn Camera On again.")}
 };
 $('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterGame('demo')};
-if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
+if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,readPose,okSpot,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
 $('readyBtn').onclick=()=>readyGo();$('againBtn2').onclick=()=>{eggCancel();readyGo()};
 addEventListener('keydown',e=>{if(e.code==='Space'&&(!$('readyBtn').hidden||!$('card').hidden)){e.preventDefault();eggCancel();readyGo()}});
 $('doneBtn').onclick=finish;$('doneBtn2').onclick=finish;$('saveBtn').onclick=saveTestData;
