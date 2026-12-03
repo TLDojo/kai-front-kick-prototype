@@ -35,8 +35,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 .testnote{position:absolute;left:30px;bottom:16px;font-size:14px;font-weight:800;letter-spacing:.14em;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000;z-index:5}
 
 /* ---------- Opening ---------- */
-#openVid,#openPoster,#idleVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-#idleVid,#openPoster{animation:breathe 4.2s ease-in-out infinite;transform-origin:72% 100%}
+#openVid,#openPoster,#face{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#kaiStill{position:absolute;inset:0;animation:breathe 4.2s ease-in-out infinite;transform-origin:72% 100%;transition:opacity .45s}
+#openVid{transition:opacity .45s}
 @keyframes breathe{0%,100%{scale:1}50%{scale:1.012}}
 #wl,#fl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #micHint{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:900;color:#fff;background:rgba(0,0,0,.6);border-radius:99px;padding:10px 18px}
@@ -121,9 +122,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
 <div id="fit"><div id="stage">
 
 <section class="screen" id="welcome">
-  <img id="openPoster" src="opening-start.jpg" alt="">
-  <video id="idleVid" src="opening-idle.mp4" poster="opening-start.jpg" playsinline muted loop autoplay preload="auto"></video>
-  <video id="openVid" src="opening.mp4" poster="opening-start.jpg" playsinline muted preload="auto" hidden></video>
+  <video id="openVid" src="opening.mp4" poster="opening-start.jpg" playsinline muted preload="auto"></video>
+  <div id="kaiStill"><img id="openPoster" src="opening-start.jpg" alt=""><canvas id="face" width="1440" height="900"></canvas></div>
   <div class="lantern" style="left:259px;top:182px"></div><div class="lantern b" style="left:1368px;top:306px;width:160px;height:160px;margin:-80px 0 0 -80px"></div>
   <canvas id="wl" width="1440" height="900"></canvas>
   <div class="plate"><img src="__LOGO__" alt="Dojo Earn It"><b>STRIKE-A-MOLE</b></div>
@@ -133,7 +133,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:4
   <div class="step" id="stepName" hidden>
     <input id="nameIn" type="text" autocomplete="off" maxlength="40" placeholder="Type your name" aria-label="Your name">
     <button class="btn" id="nameBtn">That's me!</button>
-    <span id="micHint" hidden><i></i>Say your name, or type it</span>
+    <span id="micHint" hidden><i></i><b id="micText">Listening… say your name</b></span>
   </div>
   <div class="step" id="stepRules" hidden><button class="link" id="rulesSkip">Skip the rules</button></div>
   <div class="cam-row" id="camRow" hidden>
@@ -205,10 +205,10 @@ function caption(t){clearInterval(typer);let i=0;const step=()=>{i=Math.min(t.le
 let talkN=0;
 function talking(on){talkN=Math.max(0,talkN+(on?1:-1));$('coach').classList.toggle('talking',talkN>0);duck(talkN>0)}
 const STORE={url:'https://jokqvpprmrustdqxsqej.supabase.co',key:'sb_publishable_9b6Z-n7u-0FiHodINkDIAg_VXO9WT-_'};
-const tlog={started:null,events:[],games:[],sent:false};
+const tlog={started:null,events:[],games:[],sent:false,intro:[]};
 let session={games:0,ninjas:0,best:0,gma:0,egg:false};
 function row(extra){return {look:'STRIKE',child_name:name.slice(0,40),started_at:tlog.started,kicks_counted:session.ninjas,video_size:[$('vid').videoWidth,$('vid').videoHeight],
-  settings:Object.assign({game:'strike-a-mole',version:2,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped,games:session.games,best:session.best,egg:session.egg,LIFE0,LIFE_K,LIFE_MIN,SNAP,RAD},extra||{}),events:tlog.events,kicks:tlog.games}}
+  settings:Object.assign({intro:tlog.intro.slice(-20),game:'strike-a-mole',version:2,tracker:TRACK.kind,fps:TRACK.fps,steppedDown:TRACK.stepped,games:session.games,best:session.best,egg:session.egg,LIFE0,LIFE_K,LIFE_MIN,SNAP,RAD},extra||{}),events:tlog.events,kicks:tlog.games}}
 addEventListener('pagehide',()=>{
   if(mode!=='live'||tlog.sent||!tlog.events.length)return;tlog.sent=true;
   try{fetch(STORE.url+'/rest/v1/prototype_test_sessions',{method:'POST',keepalive:true,headers:{apikey:STORE.key,Authorization:'Bearer '+STORE.key,'Content-Type':'application/json',Prefer:'return=minimal'},
@@ -509,19 +509,56 @@ function drawTargets(ctx,now){
   fx.rings=fx.rings.filter(r=>now-r.t0<520);
   for(const r of fx.rings){const k=(now-r.t0)/520;if(k<0)continue;ctx.globalAlpha=1-k;ctx.strokeStyle=r.col;ctx.lineWidth=14*(1-k)+2;ctx.beginPath();ctx.arc(r.X,r.Y,r.max*k,0,7);ctx.stroke();ctx.globalAlpha=1}
 }
-// falling maple leaves at the edges of the courtyard, never over the middle where the targets are
+// Falling autumn leaves at the edges of the courtyard, never over the middle where the targets are.
+// Real leaf shapes (maple and plain), drawn once as little pictures, then tumbling and drifting as they fall.
+const LEAF_COLS=[['#f2a23a','#d4561c'],['#e0521f','#9c2a12'],['#f5c04a','#d97b1e'],['#c8331a','#7d1f0e'],['#e8862b','#b4401a']];
+const LEAF_PICS=(()=>{const out=[];
+  const maple=g=>{const P=[[0,-1],[.13,-.62],[.36,-.78],[.3,-.42],[.78,-.55],[.62,-.25],[.96,-.08],[.55,.05],[.62,.28],[.2,.2],[.06,.55],[-.06,.55],[-.2,.2],[-.62,.28],[-.55,.05],[-.96,-.08],[-.62,-.25],[-.78,-.55],[-.3,-.42],[-.36,-.78],[-.13,-.62]];
+    g.beginPath();P.forEach(([x,y],i)=>{const X=50+x*44,Y=48+y*44;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()};
+  const oval=g=>{g.beginPath();g.moveTo(50,6);g.bezierCurveTo(86,30,80,70,50,92);g.bezierCurveTo(20,70,14,30,50,6);g.closePath()};
+  for(const shape of [maple,oval,maple])for(const [a,b] of LEAF_COLS){const c=document.createElement('canvas');c.width=c.height=100;const g=c.getContext('2d');
+    const gr=g.createLinearGradient(20,10,80,90);gr.addColorStop(0,a);gr.addColorStop(1,b);shape(g);g.fillStyle=gr;g.fill();g.lineWidth=2;g.strokeStyle='rgba(60,20,5,.35)';g.stroke();
+    g.strokeStyle='rgba(70,25,8,.45)';g.lineWidth=1.6;g.beginPath();g.moveTo(50,98);g.lineTo(50,14);if(shape===maple){g.moveTo(50,52);g.lineTo(80,26);g.moveTo(50,52);g.lineTo(20,26);g.moveTo(50,60);g.lineTo(78,64);g.moveTo(50,60);g.lineTo(22,64)}else{for(let k=0;k<4;k++){g.moveTo(50,30+k*14);g.lineTo(66,22+k*14);g.moveTo(50,30+k*14);g.lineTo(34,22+k*14)}}g.stroke();
+    out.push(c)}return out})();
 function drawLeaves(ctx,now,dt,list){
   list=list||fx.leaves;
-  if(list.length<12&&Math.random()<dt*1.6){const L=Math.random()<.5;list.push({x:L?R(10,330):R(1110,1430),y:-20,vy:R(35,70),sw:R(.6,1.4),ph:R(0,6),r:R(0,6),vr:R(-1.8,1.8),s:R(13,22),c:['#e0521f','#c8331a','#f08a24','#d9401c'][Math.floor(R(0,4))]})}
-  for(const l of list){l.y+=l.vy*dt;l.r+=l.vr*dt;const x=l.x+Math.sin(now/700*l.sw+l.ph)*22;
-    ctx.save();ctx.translate(x,l.y);ctx.rotate(l.r);ctx.fillStyle=l.c;ctx.beginPath();
-    for(let k=0;k<10;k++){const rr=k%2?l.s*.45:l.s,b=k*Math.PI/5;ctx.lineTo(Math.cos(b)*rr,Math.sin(b)*rr)}ctx.closePath();ctx.fill();ctx.restore()}
-  for(let i=list.length-1;i>=0;i--)if(list[i].y>H+30)list.splice(i,1);
+  if(list.length<10&&Math.random()<dt*1.1){const L=Math.random()<.5;list.push({x:L?R(10,330):R(1110,1430),y:-40,vy:R(30,58),sw:R(.5,1.1),ph:R(0,6),r:R(0,6),vr:R(-1.2,1.2),fl:R(1.5,3.5),s:R(26,44),pic:LEAF_PICS[Math.floor(R(0,LEAF_PICS.length))]})}
+  for(const l of list){l.y+=l.vy*dt;l.r+=l.vr*dt;const t=now/1000,x=l.x+Math.sin(t*l.sw*1.4+l.ph)*34,flip=Math.cos(t*l.fl+l.ph);
+    ctx.save();ctx.translate(x,l.y);ctx.rotate(l.r+Math.sin(t*l.sw*1.4+l.ph)*.5);ctx.scale(.25+.75*Math.abs(flip),1);ctx.globalAlpha=.95;
+    ctx.drawImage(l.pic,-l.s/2,-l.s/2,l.s,l.s);ctx.restore()}
+  for(let i=list.length-1;i>=0;i--)if(list[i].y>H+50)list.splice(i,1);
 }
 // leaves on the start and finish screens too
 const wLeaves=[],fLeaves=[];let lastL=0;
 (function leafLoop(now){requestAnimationFrame(leafLoop);const dt=lastL?Math.min(.1,(now-lastL)/1000):0;lastL=now;
   for(const [scr,cv,list] of [['welcome','wl',wLeaves],['finish','fl',fLeaves]]){if($(scr).hidden)continue;const c=$(cv).getContext('2d');c.clearRect(0,0,W,H);drawLeaves(c,now,dt,list)}})(0);
+// Kai's face on the start picture: she blinks, raises her eyebrows now and then, and her mask moves while she talks.
+// Pieces of the same picture are redrawn a few pixels off, with soft edges, so nothing new is painted on her.
+const FACE={start:IMG('opening-start.jpg'),pieces:null,blinkAt:0,browAt:0,browFrom:0};
+const SKIN='#fca061',LASH='#151010';
+const EYES=[{x:907,y:418,rx:50,ry:28,rot:-.08},{x:1067,y:378,rx:54,ry:47,rot:-.15}];
+const PIECES={browL:[828,336,112,64],browR:[982,266,128,92],mask:[880,448,320,120]};
+function facePieces(){const img=FACE.start,k=img.naturalWidth/W,out={};
+  for(const [n,[x,y,w,h]] of Object.entries(PIECES)){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,x*k,y*k,w*k,h*k,0,0,w,h);
+    g.globalCompositeOperation='destination-in';const m=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.max(w,h)*.55);m.addColorStop(0,'#000');m.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=m;g.fillRect(0,0,w,h);out[n]={c,x,y,w,h}}
+  return out}
+function drawFace(now){
+  const cv=$('face');if(!cv||!ok(FACE.start))return;const g=cv.getContext('2d');g.clearRect(0,0,W,H);
+  if(!FACE.pieces)FACE.pieces=facePieces();const P=FACE.pieces,t=now/1000;
+  // eyebrows: a quick lift every few seconds, a little higher while she talks
+  if(now>FACE.browAt){FACE.browFrom=now;FACE.browAt=now+R(2600,5200)}
+  const bk=Math.min(1,(now-FACE.browFrom)/700),lift=Math.sin(Math.PI*bk)*6+(talkN>0?Math.max(0,Math.sin(t*5.3))*3:0);
+  if(lift>.3){for(const n of ['browL','browR']){const p=P[n];g.drawImage(p.c,p.x,p.y-lift*(n==='browR'?1.2:1),p.w,p.h)}}
+  // mask: moves with her words while she is talking
+  if(talkN>0){const p=P.mask,m=(Math.sin(t*17)*.5+.5)*(Math.sin(t*6.1)*.4+.6),sy=1+m*.045;g.save();g.translate(p.x,p.y);g.scale(1,sy);g.drawImage(p.c,0,0);g.restore()}
+  // blinks: every 2.5 to 5 seconds, sometimes a double blink
+  if(now>FACE.blinkAt+450){FACE.blinkAt=now+R(2500,5000);FACE.dbl=Math.random()<.2}
+  const bt=now-FACE.blinkAt,close=FACE.force!=null?FACE.force:bt>=0&&bt<150?Math.sin(Math.PI*bt/150):(FACE.dbl&&bt>=250&&bt<400?Math.sin(Math.PI*(bt-250)/150):0);
+  if(close>.02)for(const e of EYES){g.save();g.translate(e.x,e.y);g.rotate(e.rot);g.beginPath();g.ellipse(0,0,e.rx,e.ry,0,0,7);g.clip();
+    const yl=-e.ry+1.45*e.ry*close,lg=g.createLinearGradient(0,-e.ry,0,yl);lg.addColorStop(0,'#f08f52');lg.addColorStop(1,SKIN);g.fillStyle=lg;g.fillRect(-e.rx-2,-e.ry-2,2*e.rx+4,yl+e.ry+2);
+    g.strokeStyle=LASH;g.lineWidth=7;g.lineCap='round';g.beginPath();g.moveTo(-e.rx,yl);g.quadraticCurveTo(0,yl+e.ry*.25*close,e.rx,yl);g.stroke();g.restore()}
+}
+(function faceLoop(now){requestAnimationFrame(faceLoop);if(!$('welcome').hidden&&$('kaiStill').style.opacity!=='0')drawFace(now)})(0);
 // the two courtyard lanterns sway a touch on their hooks (cut from the courtyard picture, soft edges)
 const LANT=[{x:236,y:228,w:96,h:120},{x:1316,y:228,w:96,h:120}];let lantImg=null;
 function drawLanterns(ctx,now,alpha){
@@ -760,34 +797,41 @@ async function finish(){
 /* ---------- Opening: Kai whispers over the opening video, then the name and the rules ---------- */
 function unlock(){unlocked=true}
 addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
-// The start screen has no ninja. After the tap the opening plays: the black ninja sneaks in at the door,
-// and Kai whispers as he appears. Between lines Kai keeps moving (a short looping clip of her).
-const WHISPER="He thinks I can't see him.",ASK="Come on. Let's catch him. What's your name?";
-function idle(on){const iv=$('idleVid'),v=$('openVid');iv.hidden=!on;v.hidden=on;if(on){try{iv.play()}catch(e){}}}
+// The start screen has no ninja and Kai is alive (blinks, eyebrows). After the tap: Kai whispers "He thinks I can't see him",
+// then the opening plays (the black ninja pops out at the door and goes away), then "Come on. Let's go get him."
+const WHISPER="He thinks I can't see him.",GO_GET="Come on. Let's go get him.";
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const ASK=SR?"What's your name? You can say it out loud, or type it.":"What's your name? Type it in the box.";
+function still(on){$('kaiStill').style.opacity=on?'1':'0';$('openVid').style.opacity=on?'0':'1'}
+still(true);
+function introNote(text){tlog.intro.push({t:Math.round(performance.now()),note:text});if(TEST)console.log('INTRO',text)}
 $('startBtn').onclick=async()=>{
   unlocked=true;AC();const id=++run;$('startBtn').hidden=true;
-  prefetch([WHISPER,ASK]);if(voiceOn())await Promise.race([voiceGet(WHISPER).catch(()=>{}),sleep(2500)]);if(id!==run)return;
-  const v=$('openVid');let played=false;try{v.currentTime=0;await v.play();played=true;idle(false);$('openPoster').hidden=true}catch(e){}
-  const t0=performance.now();
-  await new Promise(res=>{const chk=()=>{if(id!==run||(played?v.currentTime>=.95:performance.now()-t0>900))return res();requestAnimationFrame(chk)};chk()});if(id!==run)return;
-  // the line is already written into the opening video once, so no second caption here
-  await say(WHISPER,{volume:.8});if(id!==run)return;
-  if(played)await new Promise(res=>{if(v.ended||v.paused)return res();v.onended=res;setTimeout(res,4500)});if(id!==run)return;
-  idle(true);$('wCap').hidden=false;
+  if(SR&&navigator.mediaDevices)navigator.mediaDevices.getUserMedia({audio:true}).then(m=>{m.getTracks().forEach(t=>t.stop());introNote('microphone allowed')}).catch(e=>introNote('microphone: '+e.name)); // asks for the microphone now, while Kai talks
+  prefetch([WHISPER,GO_GET,ASK]);if(voiceOn())await Promise.race([voiceGet(WHISPER).catch(()=>{}),sleep(2500)]);if(id!==run)return;
+  await sleep(600);if(id!==run)return;
+  await say(WHISPER,{volume:.8});if(id!==run)return;               // the ninja isn't there yet
+  await sleep(500);if(id!==run)return;
+  const v=$('openVid');let played=false;try{v.currentTime=.45;await v.play();played=true;still(false)}catch(e){}
+  if(played)await new Promise(res=>{if(v.ended||v.paused)return res();v.onended=res;setTimeout(res,5000)});else await sleep(1200);if(id!==run)return;
+  still(true);await sleep(700);if(id!==run)return;                  // he's gone
+  $('wCap').hidden=false;
+  await say(GO_GET);if(id!==run)return;await sleep(350);if(id!==run)return;
   await say(ASK);if(id!==run)return;
   $('stepName').hidden=false;$('nameIn').focus();listenName(id);
 };
 // Saying the name out loud (Chrome's own listening). Typing still works the whole time.
 let recog=null;
-function stopListening(){try{recog&&recog.abort()}catch(e){}recog=null;$('micHint').hidden=true}
+function stopListening(){const r=recog;recog=null;try{r&&r.abort()}catch(e){}$('micHint').hidden=true}
 function listenName(id){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||(TEST&&mode==='demo'))return;let tries=0;
+  if(!SR||(TEST&&mode==='demo'))return;let fails=0;
   const go=()=>{if(id!==run||$('stepName').hidden)return stopListening();
-    const r=new SR();recog=r;r.lang='en-US';r.interimResults=false;r.maxAlternatives=1;
-    r.onresult=e=>{const n=cleanName(e.results[0][0].transcript||'');if(n&&id===run&&!$('stepName').hidden){$('nameIn').value=n;note('name said out loud');gotName()}};
-    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')tries=99};
-    r.onend=()=>{if(recog===r&&++tries<5)setTimeout(go,250);else if(recog===r)stopListening()};
-    try{r.start();$('micHint').hidden=false}catch(e){stopListening()}};
+    const r=new SR();recog=r;r.lang='en-US';r.interimResults=true;r.maxAlternatives=1;let heard='';
+    r.onresult=e=>{const res=e.results[e.results.length-1];heard=res[0].transcript||'';$('micText').textContent='I heard: '+heard;
+      if(res.isFinal){const n=cleanName(heard);if(n&&id===run&&!$('stepName').hidden){$('nameIn').value=n;introNote('name said out loud: '+heard);gotName()}}};
+    r.onerror=e=>{introNote('listening: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){fails=99;$('micText').textContent='Type your name';}else if(e.error!=='no-speech'&&e.error!=='aborted')fails++};
+    r.onend=()=>{if(recog!==r)return;if(fails<6&&id===run&&!$('stepName').hidden)setTimeout(go,200);else{recog=null;if(fails>=99)$('micHint').hidden=false;else stopListening()}};
+    try{r.start();$('micText').textContent='Listening… say your name';$('micHint').hidden=false}catch(e){introNote('listening could not start: '+e.message);stopListening()}};
   go();
 }
 function cleanName(s){
@@ -812,11 +856,11 @@ $('camBtn').onclick=async()=>{
   catch(e){++run;$('wCap').hidden=false;$('camRow').hidden=false;$('camBtn').classList.add('pulse');say("I can't see through the camera yet. Click the little camera at the top of Chrome, choose Allow, then tap Turn Camera On again.")}
 };
 $('demoBtn').onclick=()=>{hush();const n=cleanName($('nameIn').value);if(n)name=n;enterGame('demo')};
-if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,readPose,okSpot,freeSpot,forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
+if(TEST){$('demoBtn').hidden=false;window.__jab={det,G,get targets(){return targets},tlog,get session(){return session},get phase(){return phase},get egg(){return egg},demo,readPose,okSpot,freeSpot,FACE,talk(n){talkN=n},forceEgg(){session.egg=false;egg={t0:performance.now(),sounds:{}}}}}
 $('readyBtn').onclick=()=>readyGo();$('againBtn2').onclick=()=>{eggCancel();readyGo()};
 addEventListener('keydown',e=>{if(e.code==='Space'&&(!$('readyBtn').hidden||!$('card').hidden)){e.preventDefault();eggCancel();readyGo()}});
 $('doneBtn').onclick=finish;$('doneBtn2').onclick=finish;$('saveBtn').onclick=saveTestData;
 $('againBtn').onclick=async()=>{if(mode==='live'){try{await startCamera();enterGame('live')}catch(e){enterGame('demo')}}else enterGame('demo')};
-$('homeBtn').onclick=async()=>{const id=++run;hush();phase='welcome';show('welcome');idle(true);$('startBtn').hidden=true;$('wCap').hidden=false;$('stepName').hidden=false;$('camRow').hidden=false;$('nameIn').value='';await say("Hiya, ninja! What's your name?");if(id===run)listenName(id)};
+$('homeBtn').onclick=async()=>{const id=++run;hush();phase='welcome';show('welcome');still(true);$('startBtn').hidden=true;$('wCap').hidden=false;$('stepName').hidden=false;$('camRow').hidden=false;$('nameIn').value='';await say(SR?"Hiya, ninja! What's your name? Say it, or type it.":"Hiya, ninja! Type your name in the box.");if(id===run)listenName(id)};
 })();
 </script>
